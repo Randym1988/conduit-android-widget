@@ -209,8 +209,9 @@ jobs:
           apk_sha=$(echo "$certs" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)
           [ -n "$apk_sha" ] || { echo "::error::APK is not signed or verification failed"; exit 1; }
           if [ "$PERSISTENT" = "true" ]; then
-            listing=$(keytool -list -keystore "$CONDUIT_DEV_KEYSTORE_FILE" -storepass "$KEYSTORE_PASSWORD" -alias conduit-dev)
-            key_sha=$(echo "$listing" | sed -n 's/.*SHA-\{0,1\}256: //p' | tr -d ':' | tr 'A-F' 'a-f' | head -n1)
+            key_sha=$(keytool -exportcert -keystore "$CONDUIT_DEV_KEYSTORE_FILE" -storepass "$KEYSTORE_PASSWORD" -alias conduit-dev | sha256sum | cut -d" " -f1)
+            echo "Development key SHA-256: $key_sha"
+            echo "APK signer SHA-256:      $apk_sha"
             [ "$apk_sha" = "$key_sha" ] || { echo "::error::APK was not signed with the development key"; exit 1; }
             mode="persistent development key"
           else
