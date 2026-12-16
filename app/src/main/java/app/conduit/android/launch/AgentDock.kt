@@ -255,7 +255,9 @@ internal suspend fun resolveDockTap(
     if (target() != selected) return null
     return try {
         val bot = connection.botRoster()?.bots?.singleOrNull(selected::matches) ?: return null
-        fun stillAuthorized() = target() == selected && app.agentDock.bots()?.any(selected::matches) == true
+        fun stillAuthorized() = target() == selected && app.agentDock.bots()?.any {
+            selected.matches(it) && it.canonicalSessionId == bot.canonicalSessionId
+        } == true
         if (!stillAuthorized()) return null
         val rows = connection.findBotChatSession(bot.name) ?: return null
         val id = dockChat(bot, rows) ?: return null

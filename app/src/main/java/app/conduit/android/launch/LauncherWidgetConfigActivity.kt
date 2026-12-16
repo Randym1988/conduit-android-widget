@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,35 +78,36 @@ open class LauncherWidgetConfigActivity : ComponentActivity() {
         setContent {
             ConduitTheme {
                 var appearance by rememberSaveable { mutableStateOf(saved.appearance) }
-                var showPrivate by rememberSaveable { mutableStateOf(saved.showPrivateContent) }
                 val revision = state?.revision?.collectAsState()?.value
-                val scope = androidx.compose.runtime.remember(revision) { state?.scope() }
-                val bots = androidx.compose.runtime.remember(revision) { state?.bots() }
-                var selected by rememberSaveable(scope) { mutableStateOf(ArrayList(
-                    initial?.bots
-                        ?.map { it.id }?.takeIf { initial.scope == scope }.orEmpty(),
-                )) }
+                val scope = remember(revision) { state?.scope() }
+                val bots = remember(revision) { state?.bots() }
+                var launcherPrivate by rememberSaveable { mutableStateOf(saved.showPrivateContent) }
+                var dockPrivate by remember(scope) {
+                    mutableStateOf(saved.showPrivateContent && initial?.scope == scope && scope != null)
+                }
+                val showPrivate = if (dock) dockPrivate else launcherPrivate
+                var selected by remember(scope) {
+                    mutableStateOf(initial?.takeIf { it.scope == scope }?.bots.orEmpty())
+                }
                 SettingsSubpageScaffold(title = if (dock) tr("Agent Dock") else tr("Widget settings"), onBack = ::finish) {
                     if (dock) item(key = "agents") {
                         ConduitSectionHeader(title = tr("Bots"), horizontalPadding = 0.dp)
                         ConduitSettingsCard(modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp)) {
                                 if (bots.isNullOrEmpty()) Footnote(tr("Open Bots in Conduit to load your agents."))
-                                for (name in selected.toList()) {
-                                    val bot = bots?.firstOrNull { it.name == name }
-                                    val label = bot?.displayLabel ?: tr("Unavailable agent")
-                                    val index = selected.indexOf(name)
+                                selected.forEachIndexed { index, target ->
+                                    val label = bots?.singleOrNull(target::matches)?.displayLabel ?: tr("Unavailable agent")
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(label, Modifier.weight(1f))
                                         if (index > 0) TextButton(onClick = {
-                                            selected = ArrayList(selected).apply { add(index - 1, removeAt(index)) }
+                                            selected = selected.toMutableList().apply { add(index - 1, removeAt(index)) }
                                         }) { Text(trf("Move %s up", label)) }
-                                        TextButton(onClick = { selected = ArrayList(selected - name) }) { Text(tr("Remove")) }
+                                        TextButton(onClick = { selected = selected - target }) { Text(tr("Remove")) }
                                     }
                                 }
                                 if (selected.size < DOCK_LIMIT) {
-                                    bots.orEmpty().filter { it.name !in selected }.forEach { bot ->
-                                        TextButton(onClick = { selected = ArrayList(selected + bot.name) }) {
+                                    bots.orEmpty().filter { selected.none { target -> target.id == it.name } }.forEach { bot ->
+                                        TextButton(onClick = { selected = selected + DockBot(bot.name, bot.canonicalSessionId) }) {
                                             Text(trf("Add %s", bot.displayLabel))
                                         }
                                     }
@@ -136,7 +138,7 @@ open class LauncherWidgetConfigActivity : ComponentActivity() {
                                 subtitle = if (dock) tr("Show agent names and pictures when app lock is off.")
                                 else tr("Off keeps this widget to generic actions. Widgets that show chat or agent details will follow this choice."),
                                 checked = showPrivate,
-                                onCheckedChange = { showPrivate = it },
+                                onCheckedChange = { if (dock) dockPrivate = it else launcherPrivate = it },
                             )
                         }
                     }
@@ -147,14 +149,10 @@ open class LauncherWidgetConfigActivity : ComponentActivity() {
                                 val settings = WidgetSettings(appearance, showPrivate)
                                 if (dock) {
                                     if (state?.scope() != scope) return@ConduitAccentButton
-                                    val live = state?.bots().orEmpty()
                                     val previous = initial?.takeIf { it.scope == scope }?.bots.orEmpty()
-                                    val picks = selected.mapNotNull { name ->
-                                        previous.firstOrNull { it.id == name }
-                                            ?: live.firstOrNull { it.name == name }?.let { DockBot(it.name, it.canonicalSessionId) }
-                                    }
-                                    if (picks.size != selected.size) return@ConduitAccentButton
-                                    val selection = scope?.let { DockSelection(it, java.util.UUID.randomUUID().toString(), picks) }
+                                    val live = state?.bots().orEmpty()
+                                    if (selected.any { it !in previous && live.none(it::matches) }) return@ConduitAccentButton
+                                    val selection = scope?.let { DockSelection(it, java.util.UUID.randomUUID().toString(), selected) }
                                     if (WidgetSettingsStore.saveDock(this@LauncherWidgetConfigActivity, id, settings, selection)) {
                                         AgentDockWidget.refresh(this@LauncherWidgetConfigActivity, id)
                                         finishSaved(id)
