@@ -1,18 +1,23 @@
 package app.conduit.android.launch
 
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import app.conduit.android.data.tr
 import app.conduit.android.ui.theme.ThemePreference
 import org.json.JSONObject
 
 /** How one widget is coloured: like the app's theme, or always light or dark. */
-enum class WidgetAppearance(val key: String, private val titleEn: String) {
-    FOLLOW_APP("follow", "Follow app"),
-    LIGHT("light", "Light"),
-    DARK("dark", "Dark");
+enum class WidgetAppearance(val key: String) {
+    FOLLOW_APP("follow"),
+    LIGHT("light"),
+    DARK("dark");
 
-    val title: String get() = tr(titleEn)
+    val title: String get() = when (this) {
+        FOLLOW_APP -> tr("Follow app")
+        LIGHT -> tr("Light")
+        DARK -> tr("Dark")
+    }
 
     companion object {
         fun fromKey(key: String?): WidgetAppearance = entries.firstOrNull { it.key == key } ?: FOLLOW_APP
@@ -50,37 +55,50 @@ object WidgetSettingsStore {
     private const val PREFS_NAME = "conduit_widget_settings"
     private const val VERSION = 1
 
-    fun load(context: Context, id: Int): WidgetSettings {
-        val json = prefs(context).getString(key(id), null) ?: return WidgetSettings()
-        return runCatching {
-            val o = JSONObject(json)
-            if (o.getInt("v") != VERSION) return WidgetSettings()
-            WidgetSettings(
-                appearance = WidgetAppearance.fromKey(o.optString("appearance")),
-                showPrivateContent = o.optBoolean("private", false),
-            )
-        }.getOrDefault(WidgetSettings())
-    }
+    fun load(context: Context, id: Int): WidgetSettings =
+        read(context, id) ?: WidgetSettings()
 
-    /** Saves synchronously, so the caller can redraw and return at once. False for an invalid id. */
-    fun save(context: Context, id: Int, settings: WidgetSettings): Boolean {
-        if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return false
-        val json = JSONObject()
-            .put("v", VERSION)
-            .put("appearance", settings.appearance.key)
-            .put("private", settings.showPrivateContent)
-        return prefs(context).edit().putString(key(id), json.toString()).commit()
-    }
+    private fun read(context: Context, id: Int): WidgetSettings? = runCatching {
+        val value = prefs(context).getString(key(id), null) ?: return null
+        val json = JSONObject(value)
+        if (json.getInt("v") != VERSION) return null
+        WidgetSettings(
+            appearance = WidgetAppearance.fromKey(json.optString("appearance")),
+            showPrivateContent = json.opt("private") == true,
+        )
+    }.getOrNull()
+
+    private fun encode(settings: WidgetSettings): String = JSONObject()
+        .put("v", VERSION)
+        .put("appearance", settings.appearance.key)
+        .put("private", settings.showPrivateContent)
+        .toString()
+
+    /** Saves synchronously so the caller can redraw and return at once. */
+    fun save(context: Context, id: Int, settings: WidgetSettings): Boolean =
+        owns(context, id) && prefs(context).edit().putString(key(id), encode(settings)).commit()
 
     fun delete(context: Context, id: Int) {
         prefs(context).edit().remove(key(id)).apply()
     }
 
-    /** A launcher restore gave the widget [newId]: carry its settings over. */
-    fun move(context: Context, oldId: Int, newId: Int) {
-        val saved = prefs(context).getString(key(oldId), null) ?: return
-        prefs(context).edit().remove(key(oldId)).putString(key(newId), saved).apply()
+    /** Read all sources before writing, since old and new id ranges may overlap. */
+    fun restore(context: Context, oldIds: IntArray, newIds: IntArray) {
+        if (oldIds.size != newIds.size) return
+        val sources = oldIds.map { read(context, it) }
+        val edit = prefs(context).edit()
+        oldIds.forEach { edit.remove(key(it)) }
+        newIds.forEachIndexed { index, id ->
+            val settings = sources[index]
+            if (settings == null) edit.remove(key(id))
+            else edit.putString(key(id), encode(settings.copy(showPrivateContent = false)))
+        }
+        edit.apply()
     }
+
+    fun owns(context: Context, id: Int): Boolean = id > 0 &&
+        AppWidgetManager.getInstance(context).getAppWidgetInfo(id)?.provider ==
+        ComponentName(context, LauncherWidget::class.java)
 
     private fun key(id: Int) = "widget.$id"
 

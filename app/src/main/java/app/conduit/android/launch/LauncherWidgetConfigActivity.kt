@@ -1,13 +1,12 @@
 package app.conduit.android.launch
 
 import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,10 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import app.conduit.android.R
 import app.conduit.android.data.tr
 import app.conduit.android.ui.AppLanguageController
@@ -62,8 +61,7 @@ class LauncherWidgetConfigActivity : ComponentActivity() {
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         setResult(RESULT_CANCELED, resultIntent(id))
         // The intent is untrusted: only a live widget of this provider may be configured.
-        val provider = AppWidgetManager.getInstance(this).getAppWidgetInfo(id)?.provider
-        if (id == AppWidgetManager.INVALID_APPWIDGET_ID || provider != ComponentName(this, LauncherWidget::class.java)) {
+        if (!WidgetSettingsStore.owns(this, id)) {
             finish()
             return
         }
@@ -111,7 +109,7 @@ class LauncherWidgetConfigActivity : ComponentActivity() {
         }
     }
 
-    private fun save(id: Int, settings: WidgetSettings) {
+    internal fun save(id: Int, settings: WidgetSettings) {
         if (!WidgetSettingsStore.save(this, id, settings)) return
         LauncherWidget.refresh(this, id)
         setResult(RESULT_OK, resultIntent(id))
@@ -138,7 +136,15 @@ private fun WidgetPreview(settings: WidgetSettings) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Image(painterResource(R.mipmap.ic_launcher), contentDescription = null, modifier = Modifier.size(36.dp))
+        AndroidView(
+            factory = { context ->
+                ImageView(context).apply {
+                    setImageResource(R.mipmap.ic_launcher)
+                    importantForAccessibility = ImageView.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }
+            },
+            modifier = Modifier.size(36.dp),
+        )
         for (label in listOf(tr("New Chat"), tr("Talk"))) {
             Box(
                 Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(20.dp)).background(button),

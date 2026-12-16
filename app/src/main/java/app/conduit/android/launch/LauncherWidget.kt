@@ -43,7 +43,7 @@ class LauncherWidget : AppWidgetProvider() {
 
     /** The launcher restored widgets under new ids (after a backup or a launcher change). */
     override fun onRestored(context: Context, oldWidgetIds: IntArray, newWidgetIds: IntArray) {
-        oldWidgetIds.zip(newWidgetIds).forEach { (old, new) -> WidgetSettingsStore.move(context, old, new) }
+        WidgetSettingsStore.restore(context, oldWidgetIds, newWidgetIds)
     }
 
     companion object {

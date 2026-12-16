@@ -2,6 +2,7 @@ package app.conduit.android.launch
 
 import android.app.Application
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Intent
 import app.conduit.android.R
@@ -24,6 +25,14 @@ class WidgetSettingsTest {
     private val app get() = RuntimeEnvironment.getApplication()
     private val dark = WidgetSettings(WidgetAppearance.DARK, showPrivateContent = true)
     private val light = WidgetSettings(WidgetAppearance.LIGHT)
+    private val manager get() = shadowOf(AppWidgetManager.getInstance(app))
+    private fun widget(): Int {
+        val id = manager.createWidget(LauncherWidget::class.java, R.layout.widget_launcher)
+        manager.putWidgetInfo(id, AppWidgetProviderInfo().apply {
+            provider = ComponentName(app, LauncherWidget::class.java)
+        })
+        return id
+    }
 
     @Test fun defaultsAreSafe() {
         assertEquals(WidgetSettings(), WidgetSettingsStore.load(app, 7))
@@ -32,11 +41,13 @@ class WidgetSettingsTest {
     }
 
     @Test fun instancesAreIndependentAndPersist() {
-        assertTrue(WidgetSettingsStore.save(app, 1, dark))
-        assertTrue(WidgetSettingsStore.save(app, 2, light))
-        assertEquals(dark, WidgetSettingsStore.load(app, 1))
-        assertEquals(light, WidgetSettingsStore.load(app, 2))
-        assertEquals(WidgetSettings(), WidgetSettingsStore.load(app, 3))
+        val first = widget()
+        val second = widget()
+        assertTrue(WidgetSettingsStore.save(app, first, dark))
+        assertTrue(WidgetSettingsStore.save(app, second, light))
+        assertEquals(dark, WidgetSettingsStore.load(app, first))
+        assertEquals(light, WidgetSettingsStore.load(app, second))
+        assertFalse(WidgetSettingsStore.save(app, 4242, dark))
     }
 
     @Test fun invalidIdNeverSaves() {
@@ -57,28 +68,24 @@ class WidgetSettingsTest {
         assertEquals(WidgetSettings(WidgetAppearance.FOLLOW_APP, true), WidgetSettingsStore.load(app, 1))
     }
 
-    @Test fun deleteAndRestoreMoveOnlyThatWidget() {
-        WidgetSettingsStore.save(app, 1, dark)
-        WidgetSettingsStore.save(app, 2, light)
-        WidgetSettingsStore.move(app, 1, 10)
-        assertEquals(WidgetSettings(), WidgetSettingsStore.load(app, 1))
-        assertEquals(dark, WidgetSettingsStore.load(app, 10))
-        WidgetSettingsStore.delete(app, 2)
-        assertEquals(WidgetSettings(), WidgetSettingsStore.load(app, 2))
-        assertEquals(dark, WidgetSettingsStore.load(app, 10))
-        WidgetSettingsStore.move(app, 5, 6) // nothing saved: no change
-        assertEquals(WidgetSettings(), WidgetSettingsStore.load(app, 6))
+    @Test fun restoreHandlesOverlapAndClearsPrivacy() {
+        val first = widget()
+        val second = widget()
+        val third = widget()
+        assertTrue(WidgetSettingsStore.save(app, first, dark))
+        assertTrue(WidgetSettingsStore.save(app, second, light))
+        LauncherWidget().onRestored(app, intArrayOf(first, second), intArrayOf(second, third))
+        assertEquals(WidgetSettings(), WidgetSettingsStore.load(app, first))
+        assertEquals(WidgetSettings(WidgetAppearance.DARK), WidgetSettingsStore.load(app, second))
+        assertEquals(light, WidgetSettingsStore.load(app, third))
     }
 
-    @Test fun providerCleansUpOnDeleteAndRestore() {
-        WidgetSettingsStore.save(app, 1, dark)
-        WidgetSettingsStore.save(app, 2, light)
-        val provider = LauncherWidget()
-        provider.onRestored(app, intArrayOf(1), intArrayOf(11))
-        assertEquals(dark, WidgetSettingsStore.load(app, 11))
-        provider.onDeleted(app, intArrayOf(2, 11))
-        assertEquals(WidgetSettings(), WidgetSettingsStore.load(app, 2))
-        assertEquals(WidgetSettings(), WidgetSettingsStore.load(app, 11))
+    @Test fun restoreClearsStaleDestination() {
+        val first = widget()
+        val second = widget()
+        assertTrue(WidgetSettingsStore.save(app, second, dark))
+        LauncherWidget().onRestored(app, intArrayOf(first), intArrayOf(second))
+        assertEquals(WidgetSettings(), WidgetSettingsStore.load(app, second))
     }
 
     @Test fun followAppUsesTheAppThemeThenTheDevice() {
@@ -102,12 +109,35 @@ class WidgetSettingsTest {
     }
 
     @Test fun configActivityIsCanceledUntilSaved() {
-        val id = shadowOf(AppWidgetManager.getInstance(app)).createWidget(LauncherWidget::class.java, R.layout.widget_launcher)
+        val id = widget()
         val activity = Robolectric.buildActivity(LauncherWidgetConfigActivity::class.java, configIntent(id)).create().get()
         assertFalse(activity.isFinishing)
         assertEquals(android.app.Activity.RESULT_CANCELED, shadowOf(activity).resultCode)
         assertEquals(id, shadowOf(activity).resultIntent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1))
         assertEquals(WidgetSettings(), WidgetSettingsStore.load(app, id))
+    }
+
+    @Test fun savesAndReconfiguresOnlyWhileTheProviderOwnsTheId() {
+        val id = widget()
+        val other = widget()
+        fun open() = Robolectric.buildActivity(LauncherWidgetConfigActivity::class.java, configIntent(id)).create().get()
+        val first = open()
+        first.save(id, dark)
+        assertEquals(android.app.Activity.RESULT_OK, shadowOf(first).resultCode)
+        assertEquals(id, shadowOf(first).resultIntent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1))
+        val reconfigure = open()
+        assertEquals(dark, WidgetSettingsStore.load(app, id))
+        reconfigure.save(id, light)
+        assertEquals(light, WidgetSettingsStore.load(app, id))
+        assertEquals(WidgetSettings(), WidgetSettingsStore.load(app, other))
+
+        val stale = open()
+        manager.putWidgetInfo(id, AppWidgetProviderInfo().apply {
+            provider = ComponentName("other.package", "OtherProvider")
+        })
+        stale.save(id, dark)
+        assertEquals(android.app.Activity.RESULT_CANCELED, shadowOf(stale).resultCode)
+        assertEquals(light, WidgetSettingsStore.load(app, id))
     }
 
     @Test fun manifestDeclaresConfigurationActivity() {
