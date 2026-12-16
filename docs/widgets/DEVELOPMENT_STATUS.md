@@ -18,8 +18,8 @@ Device checks still to do: first-add configure and cancel on a reference and
 a Samsung launcher; reconfigure from the widget menu; launcher without
 reconfigure support; two instances with different settings after resize,
 reboot, force-stop and app update; launcher restore to a new device; widget
-redraw when the device flips between light and dark with Follow app on System
-(only redrawn on the next update, not on a system theme change alone);
+redraw when the device flips between light and dark with Follow app on System,
+including when the app is in the background or its process has stopped;
 contrast in both palettes with large font and high contrast; TalkBack on the
 configuration screen; RTL and API 26.
 
