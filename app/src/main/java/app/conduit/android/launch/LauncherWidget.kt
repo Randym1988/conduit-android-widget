@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import android.widget.RemoteViews
 import app.conduit.android.MainActivity
 import app.conduit.android.R
@@ -16,22 +17,34 @@ import app.conduit.android.data.tr
  * The home-screen launcher widget: open Conduit, start a new chat, or talk
  * (iOS ConduitWidgets `NativeLauncherWidget`, small/medium). Taps open
  * `conduit://widget/v1/...` links that [WidgetLaunchBus] hands to AppNav.
- *
- * Not ported (needs the widget snapshot the iOS app publishes for its
- * extension): the workspace/profile labels, the resume-last-chat title, the
- * "Chats" list in the large size, the Bots, Pulse and Usage widgets. The
- * Conduit-chan widget is not made: its art is the creator's.
- * Not compiled; see the PR.
  */
 class LauncherWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (id in appWidgetIds) manager.updateAppWidget(id, views(context))
+        for (id in appWidgetIds) {
+            onAppWidgetOptionsChanged(context, manager, id, manager.getAppWidgetOptions(id))
+        }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        manager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        val height = newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+        manager.updateAppWidget(appWidgetId, views(context, height))
     }
 
     companion object {
-        fun views(context: Context): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.widget_launcher)
-            views.setTextViewText(R.id.widget_title, tr("Open Conduit"))
+        private const val EXPANDED_MIN_HEIGHT_DP = 110
+
+        private fun views(context: Context, heightDp: Int): RemoteViews {
+            val expanded = heightDp >= EXPANDED_MIN_HEIGHT_DP
+            val layout = if (expanded) R.layout.widget_launcher else R.layout.widget_launcher_compact
+            val views = RemoteViews(context.packageName, layout)
+            val openLabel = tr("Open Conduit")
+            views.setContentDescription(R.id.widget_open, openLabel)
+            if (expanded) views.setTextViewText(R.id.widget_title, openLabel)
             views.setTextViewText(R.id.widget_new_chat, tr("New Chat"))
             views.setTextViewText(R.id.widget_talk, tr("Talk"))
             views.setOnClickPendingIntent(R.id.widget_open, tap(context, WidgetLaunchLink.OPEN, 1))
@@ -57,7 +70,7 @@ class LauncherWidget : AppWidgetProvider() {
         fun refreshAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, LauncherWidget::class.java))
-            for (id in ids) manager.updateAppWidget(id, views(context))
+            LauncherWidget().onUpdate(context, manager, ids)
         }
     }
 }
