@@ -147,32 +147,42 @@ CI debug APKs are normally signed with a throwaway key, so a new CI APK cannot
 update an earlier one (uninstall first). To keep one key, give the repository
 two Actions secrets, `CONDUIT_DEV_KEYSTORE_BASE64` and
 `CONDUIT_DEV_KEYSTORE_PASSWORD`. Use a dedicated development key, never a
-release key. `workflow_dispatch` and `master` runs then sign the debug APK with
-it (alias `conduit-dev`, same key and store password). `pull_request` runs never
-receive the secrets and always use the default debug key, as do runs without
-the secrets and local builds. The "Show debug APK signing certificate" step
-prints the SHA-256, which stays the same across runs when the key is in use.
-The application ID (`.debug` suffix) and Git commit build id are unchanged.
+release key. Only runs on the `master` branch (a push or a manual
+`workflow_dispatch` of `master`) with **both** secrets present sign with it
+(alias `conduit-dev`, same key and store password). `pull_request` runs, other
+branches, runs missing either secret, and local builds use the default debug
+key. The "Verify debug APK signature" step fails the build if the signature
+does not verify (or, in persistent mode, does not match the development key),
+and states in the log and job summary which key was used, with the certificate
+SHA-256. The application ID (`.debug` suffix) and Git commit build id are
+unchanged. To try it from another branch, merge to `master` first.
 
 Owner setup from a phone: open the repository in a Codespace from the GitHub
 mobile site (Code > Codespaces), run `unset GITHUB_TOKEN` and then
 `gh auth login` in its terminal (the Codespace token cannot write secrets), and
-paste the following in that same terminal:
+paste the following in that same terminal. It stops at the first error and
+keeps `dev.jks` and `dev.pass` until both secrets are uploaded, so pasting it
+again retries with the same key. Never commit those two files.
 
 ```bash
+bash -euo pipefail <<'EOF'
 R=Randym1988/conduit-android-widget
-P=$(openssl rand -hex 16)
-keytool -genkeypair -keystore dev.jks -alias conduit-dev -keyalg RSA -keysize 3072 \
-  -validity 9125 -storepass "$P" -keypass "$P" -dname "CN=Conduit development"
+if [ ! -e dev.jks ]; then
+  umask 077
+  openssl rand -hex 16 | tr -d '\n' > dev.pass
+  keytool -genkeypair -keystore dev.jks -alias conduit-dev -keyalg RSA -keysize 3072 \
+    -validity 9125 -storepass:file dev.pass -keypass:file dev.pass -dname "CN=Conduit development"
+fi
 base64 -w0 dev.jks | gh secret set CONDUIT_DEV_KEYSTORE_BASE64 -R "$R"
-printf %s "$P" | gh secret set CONDUIT_DEV_KEYSTORE_PASSWORD -R "$R"
-rm dev.jks; unset P
+gh secret set CONDUIT_DEV_KEYSTORE_PASSWORD -R "$R" < dev.pass
+rm dev.jks dev.pass
+echo "Done: both secrets saved."
+EOF
 ```
 
-Then run the CI workflow manually (Actions > CI > Run workflow) and install the
-APK once after uninstalling the older debug app. Back up nothing from the
-Codespace: if the key is lost, rerun the commands and uninstall once. Delete
-the secrets to return to the default key.
+Then run Actions > CI > Run workflow on `master` and install the APK once after
+uninstalling the older debug app. If the key is lost, repeat the setup and
+uninstall once. Delete the secrets to return to the default key.
 
 ## Repo Invariant Checks (`tools/ci/check_repo.py`)
 
