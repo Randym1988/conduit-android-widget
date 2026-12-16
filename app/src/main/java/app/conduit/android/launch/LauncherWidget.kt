@@ -17,19 +17,12 @@ import app.conduit.android.data.tr
  * The home-screen launcher widget: open Conduit, start a new chat, or talk
  * (iOS ConduitWidgets `NativeLauncherWidget`, small/medium). Taps open
  * `conduit://widget/v1/...` links that [WidgetLaunchBus] hands to AppNav.
- *
- * Not ported (needs the widget snapshot the iOS app publishes for its
- * extension): the workspace/profile labels, the resume-last-chat title, the
- * "Chats" list in the large size, the Bots, Pulse and Usage widgets. The
- * Conduit-chan widget is not made: its art is the creator's.
- * Not compiled; see the PR.
- *
- * Responsive: one row tall (under [EXPANDED_MIN_HEIGHT_DP]) or an unknown
- * size draws the compact layout, anything taller the expanded one.
  */
 class LauncherWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (id in appWidgetIds) manager.updateAppWidget(id, views(context, heightDp(manager, id)))
+        for (id in appWidgetIds) {
+            onAppWidgetOptionsChanged(context, manager, id, manager.getAppWidgetOptions(id))
+        }
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -38,24 +31,20 @@ class LauncherWidget : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle,
     ) {
-        manager.updateAppWidget(appWidgetId, views(context, newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)))
+        val height = newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+        manager.updateAppWidget(appWidgetId, views(context, height))
     }
 
     companion object {
-        /** Smallest height at which the expanded layout fits; matches `minHeight` in the provider info. */
-        const val EXPANDED_MIN_HEIGHT_DP = 110
+        private const val EXPANDED_MIN_HEIGHT_DP = 110
 
-        /** The layout for a widget [heightDp] tall; a missing or zero height is compact, which always fits. */
-        fun layoutFor(heightDp: Int): Int =
-            if (heightDp >= EXPANDED_MIN_HEIGHT_DP) R.layout.widget_launcher else R.layout.widget_launcher_compact
-
-        private fun heightDp(manager: AppWidgetManager, id: Int): Int =
-            manager.getAppWidgetOptions(id)?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) ?: 0
-
-        fun views(context: Context, heightDp: Int = 0): RemoteViews {
-            val views = RemoteViews(context.packageName, layoutFor(heightDp))
-            views.setContentDescription(R.id.widget_open, tr("Open Conduit"))
-            if (heightDp >= EXPANDED_MIN_HEIGHT_DP) views.setTextViewText(R.id.widget_title, tr("Open Conduit"))
+        private fun views(context: Context, heightDp: Int): RemoteViews {
+            val expanded = heightDp >= EXPANDED_MIN_HEIGHT_DP
+            val layout = if (expanded) R.layout.widget_launcher else R.layout.widget_launcher_compact
+            val views = RemoteViews(context.packageName, layout)
+            val openLabel = tr("Open Conduit")
+            views.setContentDescription(R.id.widget_open, openLabel)
+            if (expanded) views.setTextViewText(R.id.widget_title, openLabel)
             views.setTextViewText(R.id.widget_new_chat, tr("New Chat"))
             views.setTextViewText(R.id.widget_talk, tr("Talk"))
             views.setOnClickPendingIntent(R.id.widget_open, tap(context, WidgetLaunchLink.OPEN, 1))
@@ -81,7 +70,7 @@ class LauncherWidget : AppWidgetProvider() {
         fun refreshAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, LauncherWidget::class.java))
-            for (id in ids) manager.updateAppWidget(id, views(context, heightDp(manager, id)))
+            LauncherWidget().onUpdate(context, manager, ids)
         }
     }
 }

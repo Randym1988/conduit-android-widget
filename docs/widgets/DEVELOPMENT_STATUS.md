@@ -6,7 +6,7 @@ performance measurements are still future work.
 
 | Area | Status |
 | --- | --- |
-| Phase 1 (Quick Assistant) | Implemented, awaiting device checks. `LauncherWidget` keeps its provider identity and redraws on `onAppWidgetOptionsChanged`. Height below 110 dp, or unknown, draws `widget_launcher_compact`; otherwise `widget_launcher` (expanded). Open, New Chat and Talk links are unchanged. Resizable down to one row (`minResizeHeight` 56 dp). Controls are at least 48 dp tall; the Open mark has a content description. No new dependencies, requests or services. |
+| Phase 1 (Quick Assistant) | Implemented, awaiting device checks. `LauncherWidget` keeps its provider identity and redraws on `onAppWidgetOptionsChanged`. Height below 110 dp, or unknown, draws `widget_launcher_compact`; otherwise `widget_launcher` (expanded). Open, New Chat and Talk links are unchanged. Resize minimums are 180 × 56 dp, subject to launcher grid and padding. At the declared sizes, controls have 48 dp touch targets and labels can ellipsize; the Open mark has a content description. No new dependencies, requests or services. |
 | Android baseline | Verified existing RemoteViews provider, launcher resources, launch handlers and code paths for account, voice, roster, Pulse and notifications. |
 | iOS comparison | Verified WidgetKit configuration and snapshot code by source inspection. Runtime behavior and launcher rendering were outside Phase 0. |
 | Rendering recommendation | Extend RemoteViews and retain the existing provider identity. Revisit Glance if layout complexity warrants a measured comparison. |
