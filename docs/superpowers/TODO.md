@@ -33,7 +33,7 @@ Restored 2026-12-13 from the pre-rewrite TODO (`git show 024dcb49d099065e47f542d
 
 - **Sort it out / Remember it share actions.** The two share actions are not ported. Picking an existing chat when sharing is also outstanding.
 - **Widget labels and resume title.** The launcher widget has no workspace/profile labels and no resume-last-chat title; both need iOS' widget snapshot.
-- **Bots / Pulse / Usage widgets.** Only the open / New Chat / Talk launcher widget exists. The Bots, Pulse, and Usage widgets are not ported.
+- **Pulse / Usage widgets.** The launcher and Agent Dock widgets are available. Pulse and Usage widgets are still unported.
 - **`conduit://new` link.** Entry handling exists in `MainActivity.kt` (scheme `conduit`, host `new` opens New Chat). Verify its depth against iOS before treating the link as done; the pre-rewrite TODO listed the link itself as not ported.
 - **Assistant App Actions.** Send / Log to Hermes, Call a bot, and Ask about the screen are not built. Only a comment in `launch/AppShortcuts.kt` mentions them (checked 2026-12-13).
 - **Pair a Computer.** Sending sign-ins to another device is not ported.
