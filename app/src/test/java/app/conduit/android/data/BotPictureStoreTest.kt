@@ -34,6 +34,17 @@ class BotPictureStoreTest {
         BotPictureStore(root, ttlMs = ttlMs, clock = { now }, ioDispatcher = Dispatchers.Unconfined)
 
     @Test
+    fun `clear forgets every picture so another sign-in cannot inherit them`() {
+        val store = store()
+        store.put("atlas", byteArrayOf(1))
+        store.put("nova", byteArrayOf(2))
+        store.clear()
+        assertNull(store.read("atlas"))
+        assertNull(store.read("nova"))
+        assertTrue(store.put("atlas", byteArrayOf(3)))
+    }
+
+    @Test
     fun `a stored picture survives a cold store and serves without the host`() = runTest {
         val bytes = byteArrayOf(1, 2, 3)
         assertTrue(store().put("atlas", bytes))

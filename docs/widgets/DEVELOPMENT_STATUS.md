@@ -35,6 +35,14 @@ Locking the app clears it, so unlocking needs Bots opened again. A header with a
 112dp). After process death, open Bots to reload the roster.
 Not yet device tested.
 
+Avatar reliability: Bots reads pictures through the on-disk picture store, and a
+fresh stored copy never reaches the dock's fetch callback, so the dock only got
+pictures downloaded in the current session. The dock now fills missing pictures
+from that store whenever a roster loads, and shows a neutral initials monogram
+when there is none. Stored pictures are keyed by bot name only, so the store is
+cleared on sign-out and account change. After process death the roster is not
+persisted; open Conduit or Bots once and tiles return with their stored pictures.
+
 ## Device checks
 
 Phases 1 and 2 passed Samsung device testing as reported by the project owner.

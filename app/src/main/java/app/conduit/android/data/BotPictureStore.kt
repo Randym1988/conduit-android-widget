@@ -95,6 +95,12 @@ class BotPictureStore(
         File(base, "$key.meta.tmp").delete()
     }
 
+    /** Forgets every stored picture (the sign-in changed: names can repeat across accounts). */
+    @Synchronized
+    fun clear() {
+        root?.listFiles()?.forEach { it.delete() }
+    }
+
     /** Whether [stored] is older than the TTL at [now]. */
     fun isStale(stored: Stored, now: Long = clock()): Boolean =
         stored.fetchedAt <= 0L || now - stored.fetchedAt >= ttlMs

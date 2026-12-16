@@ -474,7 +474,11 @@ class ConduitApp : Application() {
                 useConduitProfileParam = connection.usesConduitProfileParam,
             )
         }
-        connection.onDockSessionChanged = agentDock::sessionChanged
+        connection.onDockSessionChanged = { reset ->
+            // Pictures are stored by bot name only, so another account must not inherit them.
+            if (reset) botPictureStore.clear()
+            agentDock.sessionChanged(reset)
+        }
         connection.onDockRoster = agentDock::roster
         connection.onDockAvatar = agentDock::avatar
         connection.onBotRosterLoaded = { snapshot ->

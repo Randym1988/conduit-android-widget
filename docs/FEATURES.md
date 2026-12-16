@@ -182,7 +182,7 @@ the home screen for anyone who can see or unlock the phone; it does not depend
 on app lock, which still guards opening a chat. The last loaded roster stays
 on screen while Conduit is briefly disconnected (kept in memory only, cleared
 on sign-out, account change and app lock, and never used as authorization).
-Tapping a tile opens its existing Bot Chat after checking access. If the chat
+Agents without a picture show their initials. Pictures come from the ones Conduit already keeps on this device. Tapping a tile opens its existing Bot Chat after checking access. If the chat
 is unavailable, open it first from Bots in Conduit.
 Restored docks need their agents selected again.
 
