@@ -40,7 +40,9 @@ fresh stored copy never reaches the dock's fetch callback, so the dock only got
 pictures downloaded in the current session. The dock now fills missing pictures
 from that store whenever a roster loads, and shows a neutral initials monogram
 when there is none. Stored pictures are keyed by bot name only, so the store is
-cleared on sign-out and account change. After process death the roster is not
+cleared on sign-out and account change. A generation counter bumped by `clear()`
+makes in-flight fetches and refreshes discard their write, returned picture and
+callback if the store was cleared meanwhile. After process death the roster is not
 persisted; open Conduit or Bots once and tiles return with their stored pictures.
 
 ## Device checks

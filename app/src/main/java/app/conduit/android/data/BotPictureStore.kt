@@ -138,7 +138,7 @@ class BotPictureStore(
         if (epoch != generation) return null
         if (fresh != null && fresh.isNotEmpty()) {
             withContext(ioDispatcher) { putIfCurrent(name, fresh, epoch) }
-            return fresh
+            return if (epoch == generation) fresh else null
         }
         return cached?.bytes
     }
