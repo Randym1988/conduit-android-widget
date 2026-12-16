@@ -13,6 +13,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.xmlpull.v1.XmlPullParser
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -146,5 +147,22 @@ class WidgetSettingsTest {
         )
         assertTrue(info.exported)
         assertNull(info.permission)
+    }
+
+    /** The launcher resolves `configure` as (installed application id, class), debug suffix included. */
+    @Test fun providerConfigureResolvesToTheConfigurationActivity() {
+        val xml = app.resources.getXml(R.xml.launcher_widget_info)
+        while (xml.eventType != XmlPullParser.START_TAG) xml.next()
+        val ns = "http://schemas.android.com/apk/res/android"
+        val configure = xml.getAttributeValue(ns, "configure")
+        assertEquals(LauncherWidgetConfigActivity::class.java.name, configure)
+        val features = xml.getAttributeIntValue(ns, "widgetFeatures", 0)
+        assertTrue((features and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE) != 0)
+
+        val component = ComponentName(app.packageName, configure)
+        val info = app.packageManager.getActivityInfo(component, 0)
+        assertTrue(info.exported)
+        val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).setComponent(component)
+        assertEquals(1, app.packageManager.queryIntentActivities(intent, 0).size)
     }
 }

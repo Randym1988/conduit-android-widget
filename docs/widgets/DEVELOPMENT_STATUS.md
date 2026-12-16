@@ -23,6 +23,21 @@ including when the app is in the background or its process has stopped;
 contrast in both palettes with large font and high contrast; TalkBack on the
 configuration screen; RTL and API 26.
 
+## Phase 2 device report: configuration did not launch
+
+The CI debug APK for `bd84907` was unpacked: the package is
+`app.conduit.android.debug`, the provider XML has `configure` set to the
+exported activity (which carries `APPWIDGET_CONFIGURE`) and
+`widgetFeatures=reconfigurable`. The source and APK are correct, so the failure
+was not reproduced from the package. Unverified likely causes on the device:
+the new APK did not replace the running one (CI debug keys change per run, so
+an update over an earlier CI APK is refused until it is uninstalled), or One
+UI Home kept the old provider info. A regression test now resolves `configure`
+against the installed package. Debug builds show the Git commit under Settings >
+Updates > App version > Debug build, so the installed build can be confirmed.
+If it matches and configuration still does not open, uninstall, reinstall,
+restart the launcher and add a fresh widget.
+
 ## Open decisions
 
 - Confirm the stable identifier and source of authorization for dashboard,
