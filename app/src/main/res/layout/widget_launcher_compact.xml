@@ -13,6 +13,7 @@
 
     <ImageView
         android:id="@+id/widget_open"
+        android:contentDescription="@string/widget_launcher_label"
         android:layout_width="48dp"
         android:layout_height="48dp"
         android:padding="6dp"
