@@ -208,7 +208,7 @@ class AgentDockWidget : AppWidgetProvider() {
                     state?.scope() == null -> tr("Open Conduit to unlock or sign in")
                     scoped == null -> tr("Agent Dock unavailable for this account")
                     roster == null -> tr("Open Bots to load your agents")
-                    !state.connected() -> tr("Disconnected")
+                    state?.connected() != true -> tr("Disconnected")
                     else -> tr("Selected agents are unavailable")
                 }
                 views.setTextViewText(R.id.dock_message, message)
@@ -232,7 +232,7 @@ class AgentDockWidget : AppWidgetProvider() {
                     tile.setTextColor(R.id.dock_label, text)
                     tile.setTextViewText(R.id.dock_label, label)
                     tile.setContentDescription(R.id.dock_tile, label)
-                    if (showPrivate) state.picture(bot)?.let { tile.setImageViewBitmap(R.id.dock_avatar, it) }
+                    if (showPrivate) state?.picture(bot)?.let { tile.setImageViewBitmap(R.id.dock_avatar, it) }
                     tile.setOnClickPendingIntent(R.id.dock_tile, pending(context, DockTap(id, checkNotNull(scoped).token, slot)))
                     row.addView(R.id.dock_row, tile)
                 }
