@@ -97,6 +97,7 @@ class MainActivity : FragmentActivity() {
         val app = application as ConduitApp
         app.credentialStore.clear()
         app.appLock.released()
+        app.agentDock.sessionChanged(reset = true)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -147,6 +148,10 @@ class MainActivity : FragmentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
+        intent.data?.let(app.conduit.android.launch.DockTap::parse)?.let { tap ->
+            (application as ConduitApp).agentDock.taps.value = tap
+            return
+        }
         intent.data?.toString()?.let { uri ->
             ConnectLink.parse(uri)?.let { ConnectLinkBus.set(it) }
             // The widget, a launcher shortcut or a link: open, resume, New Chat, Talk.

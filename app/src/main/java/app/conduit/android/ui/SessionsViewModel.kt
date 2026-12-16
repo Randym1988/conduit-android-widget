@@ -83,6 +83,7 @@ class SessionsViewModel(
     private val botWorkStore: BotWorkStore? = null,
     /** Offline disk cache for bot workstreams wiped on Delete Saved Chats / Remove Dashboard. */
     private val botWorkCache: BotWorkDiskCache? = null,
+    private val onAppLockPreferenceChanged: () -> Unit = {},
 ) : ViewModel() {
 
     private data class ProfileSnapshot(
@@ -675,7 +676,10 @@ class SessionsViewModel(
     /** Settings > Connection > Use biometrics: guards (or stops guarding) the saved sign-in. */
     fun setRequireBiometric(on: Boolean) {
         val current = connection.savedCredentials() ?: credentialStore.load() ?: return
-        if (current.requireBiometric != on) credentialStore.save(current.copy(requireBiometric = on))
+        if (current.requireBiometric != on) {
+            credentialStore.save(current.copy(requireBiometric = on))
+            onAppLockPreferenceChanged()
+        }
     }
 
     /**

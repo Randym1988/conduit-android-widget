@@ -12,9 +12,26 @@ Phase 0 records a source investigation at Android `def05c8f9342` and iOS
 | Rendering recommendation | Extend RemoteViews and retain the existing provider identity. Revisit Glance if layout complexity warrants a measured comparison. |
 | Data access | Start with generic actions and bounded projections of already loaded data. No additional backend service is required. |
 
-## Phase 2 device checks
+## Phase 3 Agent Dock
 
-Device checks still to do: first-add configure and cancel on a reference and
+The separate picker entry shares widget appearance and privacy settings. Each
+instance saves an ordered selection for one dashboard, sign-in and profile.
+The widget uses roster and avatar data already loaded by Conduit. Opening Bots
+warms the roster if the app has just started. Restore keeps appearance and
+clears the targets and privacy opt-in. Home screen actions verify current
+roster access before opening an existing canonical Bot Chat.
+
+## Device checks
+
+Phases 1 and 2 passed Samsung device testing as reported by the project owner.
+Phase 3 device checks remain open for widget picker placement, reconfiguration,
+compact and expanded layouts, TalkBack, theme changes, and real account switches.
+Verify that launchers clear old names and pictures on logout, disconnection,
+app lock, and roster changes. Include a launcher on API 26 when available.
+
+## Phase 2 compatibility matrix
+
+Additional launcher and platform checks: first-add configure and cancel on a reference and
 a Samsung launcher; reconfigure from the widget menu; launcher without
 reconfigure support; two instances with different settings after resize,
 reboot, force-stop and app update; launcher restore to a new device; widget

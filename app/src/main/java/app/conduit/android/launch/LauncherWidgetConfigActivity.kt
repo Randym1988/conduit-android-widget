@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,8 +34,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import app.conduit.android.ConduitApp
 import app.conduit.android.R
 import app.conduit.android.data.tr
+import app.conduit.android.data.trf
 import app.conduit.android.ui.AppLanguageController
 import app.conduit.android.ui.ConduitTheme
 import app.conduit.android.ui.Footnote
@@ -51,7 +55,9 @@ import app.conduit.android.ui.theme.SettingsToggleRow
  * the launcher supports it, when it is reconfigured. The result stays
  * CANCELED until Save, so backing out removes a widget that was just added.
  */
-class LauncherWidgetConfigActivity : ComponentActivity() {
+open class LauncherWidgetConfigActivity : ComponentActivity() {
+    protected open val dock = false
+    private val provider get() = if (dock) AgentDockWidget::class.java else LauncherWidget::class.java
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguageController.wrap(newBase))
     }
@@ -61,21 +67,57 @@ class LauncherWidgetConfigActivity : ComponentActivity() {
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         setResult(RESULT_CANCELED, resultIntent(id))
         // The intent is untrusted: only a live widget of this provider may be configured.
-        if (!WidgetSettingsStore.owns(this, id)) {
+        if (!WidgetSettingsStore.owns(this, id, provider)) {
             finish()
             return
         }
         val saved = WidgetSettingsStore.load(this, id)
+        val state = if (dock) (application as? ConduitApp)?.agentDock else null
+        val initial = if (dock) WidgetSettingsStore.loadDock(this, id).second else null
         setContent {
             ConduitTheme {
                 var appearance by rememberSaveable { mutableStateOf(saved.appearance) }
                 var showPrivate by rememberSaveable { mutableStateOf(saved.showPrivateContent) }
-                SettingsSubpageScaffold(title = tr("Widget settings"), onBack = ::finish) {
+                val revision = state?.revision?.collectAsState()?.value
+                val scope = androidx.compose.runtime.remember(revision) { state?.scope() }
+                val bots = androidx.compose.runtime.remember(revision) { state?.bots() }
+                var selected by rememberSaveable(scope) { mutableStateOf(ArrayList(
+                    initial?.bots
+                        ?.map { it.id }?.takeIf { initial.scope == scope }.orEmpty(),
+                )) }
+                SettingsSubpageScaffold(title = if (dock) tr("Agent Dock") else tr("Widget settings"), onBack = ::finish) {
+                    if (dock) item(key = "agents") {
+                        ConduitSectionHeader(title = tr("Bots"), horizontalPadding = 0.dp)
+                        ConduitSettingsCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp)) {
+                                if (bots.isNullOrEmpty()) Footnote(tr("Open Bots in Conduit to load your agents."))
+                                for (name in selected.toList()) {
+                                    val bot = bots?.firstOrNull { it.name == name }
+                                    val label = bot?.displayLabel ?: tr("Unavailable agent")
+                                    val index = selected.indexOf(name)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(label, Modifier.weight(1f))
+                                        if (index > 0) TextButton(onClick = {
+                                            selected = ArrayList(selected).apply { add(index - 1, removeAt(index)) }
+                                        }) { Text(trf("Move %s up", label)) }
+                                        TextButton(onClick = { selected = ArrayList(selected - name) }) { Text(tr("Remove")) }
+                                    }
+                                }
+                                if (selected.size < DOCK_LIMIT) {
+                                    bots.orEmpty().filter { it.name !in selected }.forEach { bot ->
+                                        TextButton(onClick = { selected = ArrayList(selected + bot.name) }) {
+                                            Text(trf("Add %s", bot.displayLabel))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     item(key = "appearance") {
                         ConduitSectionHeader(title = tr("Appearance"), horizontalPadding = 0.dp)
                         ConduitSettingsCard(modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                WidgetPreview(WidgetSettings(appearance, showPrivate))
+                                if (!dock) WidgetPreview(WidgetSettings(appearance, showPrivate))
                                 SettingsSegmentedBar(
                                     options = WidgetAppearance.entries,
                                     selectedOption = appearance,
@@ -91,7 +133,8 @@ class LauncherWidgetConfigActivity : ComponentActivity() {
                         ConduitSettingsCard(modifier = Modifier.fillMaxWidth()) {
                             SettingsToggleRow(
                                 title = tr("Show private content"),
-                                subtitle = tr("Off keeps this widget to generic actions. Widgets that show chat or agent details will follow this choice."),
+                                subtitle = if (dock) tr("Show agent names and pictures when app lock is off.")
+                                else tr("Off keeps this widget to generic actions. Widgets that show chat or agent details will follow this choice."),
                                 checked = showPrivate,
                                 onCheckedChange = { showPrivate = it },
                             )
@@ -100,7 +143,24 @@ class LauncherWidgetConfigActivity : ComponentActivity() {
                     item(key = "save") {
                         ConduitAccentButton(
                             label = tr("Save"),
-                            onClick = { save(id, WidgetSettings(appearance, showPrivate)) },
+                            onClick = {
+                                val settings = WidgetSettings(appearance, showPrivate)
+                                if (dock) {
+                                    if (state?.scope() != scope) return@ConduitAccentButton
+                                    val live = state?.bots().orEmpty()
+                                    val previous = initial?.takeIf { it.scope == scope }?.bots.orEmpty()
+                                    val picks = selected.mapNotNull { name ->
+                                        previous.firstOrNull { it.id == name }
+                                            ?: live.firstOrNull { it.name == name }?.let { DockBot(it.name, it.canonicalSessionId) }
+                                    }
+                                    if (picks.size != selected.size) return@ConduitAccentButton
+                                    val selection = scope?.let { DockSelection(it, java.util.UUID.randomUUID().toString(), picks) }
+                                    if (WidgetSettingsStore.saveDock(this@LauncherWidgetConfigActivity, id, settings, selection)) {
+                                        AgentDockWidget.refresh(this@LauncherWidgetConfigActivity, id)
+                                        finishSaved(id)
+                                    }
+                                } else save(id, settings)
+                            },
                             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                         )
                     }
@@ -112,11 +172,19 @@ class LauncherWidgetConfigActivity : ComponentActivity() {
     internal fun save(id: Int, settings: WidgetSettings) {
         if (!WidgetSettingsStore.save(this, id, settings)) return
         LauncherWidget.refresh(this, id)
+        finishSaved(id)
+    }
+
+    private fun finishSaved(id: Int) {
         setResult(RESULT_OK, resultIntent(id))
         finish()
     }
 
     private fun resultIntent(id: Int) = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+}
+
+class AgentDockConfigActivity : LauncherWidgetConfigActivity() {
+    override val dock = true
 }
 
 /** A small picture of the widget in the chosen colours; hidden from screen readers, which hear the choices. */

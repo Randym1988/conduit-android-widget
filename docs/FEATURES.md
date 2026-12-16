@@ -169,12 +169,20 @@ it unlocks the phone if needed and opens a new chat through the same
 `newChat` link. Each placed widget has its own settings, shown when it is
 added and, on launchers that support reconfiguring (Android 9 and later), from
 the launcher's widget menu: **Follow app** (default), **Light** or **Dark**
-colours, and **Show private content** (off by default; no widget shows
-private content yet). Backing out of the first setup removes the new widget.
+colours, and **Show private content** (off by default). Backing out of the first setup removes the new widget.
 Where a launcher cannot reconfigure, remove the widget and add it again.
+
+**Agent Dock** is a separate picker entry. Open Bots in Conduit to load the
+roster, then select and order up to six agents in the widget settings.
+The dock shows as many tiles as its size allows. It offers generic labels by
+default. Enabling private content shows available names and pictures when
+app lock is off. Tapping a tile opens its existing Bot Chat after checking
+access. If the chat is unavailable, open it first from Bots in Conduit.
+Restored docks need their agents selected again.
+
 Current limits: the widget shows no
 workspace or profile labels, no resume-last-chat title, and no chats list;
-there are no Bots, Pulse, Usage, or Conduit-chan widgets. The iOS Siri-style
+Pulse, Usage, and Conduit-chan widgets are unavailable. The iOS Siri-style
 shortcuts (Send to Hermes, Log to Hermes, Call a bot, Ask about the screen)
 are not ported yet; they need Assistant App Actions.
 
