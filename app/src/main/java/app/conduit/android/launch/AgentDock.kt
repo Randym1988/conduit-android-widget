@@ -152,11 +152,11 @@ class AgentDockWidget : AppWidgetProvider() {
     }
 
     override fun onDeleted(context: Context, ids: IntArray) {
-        ids.forEach { WidgetSettingsStore.delete(context, it) }
+        ids.forEach { WidgetSettingsStore.delete(context, it, dock = true) }
     }
 
     override fun onRestored(context: Context, oldIds: IntArray, newIds: IntArray) {
-        WidgetSettingsStore.restore(context, oldIds, newIds)
+        WidgetSettingsStore.restore(context, oldIds, newIds, dock = true)
     }
 
     companion object {

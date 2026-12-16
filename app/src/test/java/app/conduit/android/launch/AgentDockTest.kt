@@ -55,8 +55,12 @@ class AgentDockTest {
         val settings = WidgetSettings(WidgetAppearance.DARK, true)
         assertTrue(WidgetSettingsStore.saveDock(app, 1, settings, selection))
         assertTrue(WidgetSettingsStore.saveDock(app, 2, WidgetSettings(), selection))
+        // The old dock ID can now belong to the launcher provider.
+        bind(1, LauncherWidget::class.java)
+        assertTrue(WidgetSettingsStore.save(app, 1, settings))
         AgentDockWidget().onRestored(app, intArrayOf(1, 2), intArrayOf(2, 3))
         assertEquals(WidgetSettings() to null, WidgetSettingsStore.loadDock(app, 1))
+        assertEquals(settings, WidgetSettingsStore.load(app, 1))
         assertEquals(settings.copy(showPrivateContent = false) to null, WidgetSettingsStore.loadDock(app, 2))
         assertEquals(WidgetSettings() to null, WidgetSettingsStore.loadDock(app, 3))
     }

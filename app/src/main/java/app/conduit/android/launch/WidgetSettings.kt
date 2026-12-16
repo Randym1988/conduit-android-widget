@@ -47,10 +47,9 @@ data class WidgetSettings(
 }
 
 /**
- * Local, per-widget settings, one versioned JSON value per appWidgetId (ids
- * are unique across providers, so later widgets can share this). Holds no
- * account data. A missing, damaged or newer-version value reads as the
- * defaults; the invalid id never reads or writes.
+ * Local, versioned settings per provider and widget ID. The dock stores
+ * opaque sign-in bindings alongside the selection. Missing, damaged or
+ * newer values read as defaults.
  */
 object WidgetSettingsStore {
     private const val PREFS_NAME = "conduit_widget_settings"
@@ -59,8 +58,8 @@ object WidgetSettingsStore {
     fun load(context: Context, id: Int): WidgetSettings =
         read(context, id) ?: WidgetSettings()
 
-    private fun readJson(context: Context, id: Int): JSONObject? = runCatching {
-        val value = prefs(context).getString(key(id), null) ?: return null
+    private fun readJson(context: Context, id: Int, dock: Boolean = false): JSONObject? = runCatching {
+        val value = prefs(context).getString(key(id, dock), null) ?: return null
         JSONObject(value).takeIf { it.getInt("v") == VERSION }
     }.getOrNull()
 
@@ -78,7 +77,7 @@ object WidgetSettingsStore {
         .toString()
 
     internal fun loadDock(context: Context, id: Int): Pair<WidgetSettings, DockSelection?> {
-        val json = readJson(context, id) ?: return WidgetSettings() to null
+        val json = readJson(context, id, dock = true) ?: return WidgetSettings() to null
         val selection = runCatching {
             val dock = json.getJSONObject("dock")
             val bots = dock.getJSONArray("bots")
@@ -105,27 +104,27 @@ object WidgetSettingsStore {
                 .put("token", dock.token)
                 .put("bots", JSONArray(dock.bots.map { JSONObject().put("id", it.id).put("chat", it.canonicalChat) })))
         }
-        return prefs(context).edit().putString(key(id), json.toString()).commit()
+        return prefs(context).edit().putString(key(id, dock = true), json.toString()).commit()
     }
 
     /** Saves synchronously so the caller can redraw and return at once. */
     fun save(context: Context, id: Int, settings: WidgetSettings): Boolean =
         owns(context, id) && prefs(context).edit().putString(key(id), encode(settings)).commit()
 
-    fun delete(context: Context, id: Int) {
-        prefs(context).edit().remove(key(id)).apply()
+    fun delete(context: Context, id: Int, dock: Boolean = false) {
+        prefs(context).edit().remove(key(id, dock)).apply()
     }
 
     /** Read all sources before writing, since old and new id ranges may overlap. */
-    fun restore(context: Context, oldIds: IntArray, newIds: IntArray) {
+    fun restore(context: Context, oldIds: IntArray, newIds: IntArray, dock: Boolean = false) {
         if (oldIds.size != newIds.size) return
-        val sources = oldIds.map { read(context, it) }
+        val sources = oldIds.map { readJson(context, it, dock)?.settings() }
         val edit = prefs(context).edit()
-        oldIds.forEach { edit.remove(key(it)) }
+        oldIds.forEach { edit.remove(key(it, dock)) }
         newIds.forEachIndexed { index, id ->
             val settings = sources[index]
-            if (settings == null) edit.remove(key(id))
-            else edit.putString(key(id), encode(settings.copy(showPrivateContent = false)))
+            if (settings == null) edit.remove(key(id, dock))
+            else edit.putString(key(id, dock), encode(settings.copy(showPrivateContent = false)))
         }
         edit.apply()
     }
@@ -134,7 +133,7 @@ object WidgetSettingsStore {
         AppWidgetManager.getInstance(context).getAppWidgetInfo(id)?.provider ==
         ComponentName(context, provider)
 
-    private fun key(id: Int) = "widget.$id"
+    private fun key(id: Int, dock: Boolean = false) = if (dock) "dock.$id" else "widget.$id"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
