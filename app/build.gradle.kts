@@ -40,7 +40,19 @@ android {
         val f = rootProject.file("keystore.properties")
         if (f.exists()) f.inputStream().use { load(it) }
     }
+    // Optional dedicated development key for CI debug APKs (docs/DEVELOPMENT.md).
+    // Set only by trusted CI runs; without it debug builds use the default debug key.
+    val devKeystore = System.getenv("CONDUIT_DEV_KEYSTORE_FILE")?.takeIf { File(it).isFile }
+    val devPassword = System.getenv("CONDUIT_DEV_KEYSTORE_PASSWORD")?.takeIf { it.isNotEmpty() }
     signingConfigs {
+        if (devKeystore != null && devPassword != null) {
+            create("devDebug") {
+                storeFile = File(devKeystore)
+                storePassword = devPassword
+                keyAlias = "conduit-dev"
+                keyPassword = devPassword
+            }
+        }
         if (keystoreProps.getProperty("storeFile") != null) {
             create("release") {
                 storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
@@ -58,6 +70,7 @@ android {
             // pairing untouched. No versionNameSuffix: the in-app updater
             // would rank "-debug" below the release and offer a broken update.
             applicationIdSuffix = ".debug"
+            signingConfigs.findByName("devDebug")?.let { signingConfig = it }
             buildConfigField("String", "BUILD_COMMIT", "\"${runCatching { gitCommit.get() }.getOrDefault("unknown")}\"")
         }
         release {

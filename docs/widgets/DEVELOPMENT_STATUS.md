@@ -23,6 +23,19 @@ including when the app is in the background or its process has stopped;
 contrast in both palettes with large font and high contrast; TalkBack on the
 configuration screen; RTL and API 26.
 
+## Phase 2 device results
+
+The owner reported that all 12 Samsung (One UI Home) physical device tests
+passed on the debug APK. Their individual cases are not recorded here, so the
+items under "Phase 2 device checks" stay outstanding until mapped to them;
+nothing else is claimed as tested (other launchers, API 26 and TalkBack in
+particular).
+
+## Development signing
+
+Optional persistent debug signing for this fork's CI is described in
+`docs/DEVELOPMENT.md`. It is inactive until the owner adds the two secrets.
+
 ## Phase 2 device report: configuration did not launch
 
 The CI debug APK for `bd84907` was unpacked: the package is

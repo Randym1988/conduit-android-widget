@@ -171,14 +171,61 @@ jobs:
         run: |
           ./gradlew :app:testDebugUnitTest --console=plain --max-workers=2 -Dorg.gradle.jvmargs=-Xmx3g "-Pkotlin.daemon.jvmargs=-Xmx2g"
 
+      # Optional persistent debug key (docs/DEVELOPMENT.md). Used only on the
+      # master branch (push or manual run) and only when both secrets exist.
+      # pull_request runs and other branches never see the secrets and get the
+      # temporary debug key, which changes every run.
+      - name: Prepare development signing key
+        id: signing
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        env:
+          DEV_KEYSTORE_BASE64: ${{ secrets.CONDUIT_DEV_KEYSTORE_BASE64 }}
+          DEV_KEYSTORE_PASSWORD_SET: ${{ secrets.CONDUIT_DEV_KEYSTORE_PASSWORD != '' }}
+        run: |
+          if [ -n "$DEV_KEYSTORE_BASE64" ] && [ "$DEV_KEYSTORE_PASSWORD_SET" = "true" ]; then
+            echo "$DEV_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/conduit-dev.jks"
+            echo "CONDUIT_DEV_KEYSTORE_FILE=$RUNNER_TEMP/conduit-dev.jks" >> "$GITHUB_ENV"
+            echo "persistent=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "persistent=false" >> "$GITHUB_OUTPUT"
+            echo "Development signing key not used (a secret is missing); using the temporary debug key."
+          fi
+
       - name: Run lint and debug build
         env:
           GRADLE_OPTS: "-Xmx3g"
+          CONDUIT_DEV_KEYSTORE_PASSWORD: ${{ steps.signing.outputs.persistent == 'true' && secrets.CONDUIT_DEV_KEYSTORE_PASSWORD || '' }}
         run: |
           ./gradlew :app:lintDebug :app:assembleDebug --console=plain --max-workers=2 -Dorg.gradle.jvmargs=-Xmx3g "-Pkotlin.daemon.jvmargs=-Xmx2g"
 
+      - name: Verify debug APK signature
+        env:
+          PERSISTENT: ${{ steps.signing.outputs.persistent }}
+          KEYSTORE_PASSWORD: ${{ steps.signing.outputs.persistent == 'true' && secrets.CONDUIT_DEV_KEYSTORE_PASSWORD || '' }}
+        run: |
+          set -euo pipefail
+          apk=$(ls app/build/outputs/apk/debug/*.apk)
+          certs=$("$ANDROID_SDK_DIR/build-tools/36.0.0/apksigner" verify --print-certs "$apk")
+          apk_sha=$(echo "$certs" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)
+          [ -n "$apk_sha" ] || { echo "::error::APK is not signed or verification failed"; exit 1; }
+          if [ "$PERSISTENT" = "true" ]; then
+            listing=$(keytool -list -keystore "$CONDUIT_DEV_KEYSTORE_FILE" -storepass "$KEYSTORE_PASSWORD" -alias conduit-dev)
+            key_sha=$(echo "$listing" | sed -n 's/.*SHA-\{0,1\}256: //p' | tr -d ':' | tr 'A-F' 'a-f' | head -n1)
+            [ "$apk_sha" = "$key_sha" ] || { echo "::error::APK was not signed with the development key"; exit 1; }
+            mode="persistent development key"
+          else
+            mode="temporary debug key (changes every run)"
+          fi
+          echo "Debug APK signing: $mode, SHA-256 $apk_sha"
+          echo "Debug APK signing: **$mode**, SHA-256 \`$apk_sha\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove development signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/conduit-dev.jks"
+
       # Lets reviewers install a PR build from the Checks tab without building it.
-      # Signed with the runner's throwaway debug key, which changes on every run.
+      # Signed with the runner's temporary debug key (changes every run) unless
+      # the persistent development key is used on master (see above).
       - name: Upload debug APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
