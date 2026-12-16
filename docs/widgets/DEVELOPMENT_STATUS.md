@@ -29,8 +29,10 @@ Polish: private names and pictures follow only **Show private content**, and
 the configuration explains home screen visibility. A failed or dropped roster
 request no longer clears the in-memory roster, so tiles survive ordinary
 disconnection; sign-out, account change and app lock still clear it, and taps
-revalidate against the server. A header with a settings shortcut and two tile
-sizes scale to the widget. After process death, open Bots to reload the roster.
+revalidate against the server; the cache can only agree with the fresh roster.
+Locking the app clears it, so unlocking needs Bots opened again. A header with a
+48dp settings shortcut and two tile sizes scale to the widget (minimum height
+112dp). After process death, open Bots to reload the roster.
 Not yet device tested.
 
 ## Device checks
