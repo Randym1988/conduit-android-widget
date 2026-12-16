@@ -25,6 +25,16 @@ chat changes, so a replaced agent never opens another chat. Locking the app
 refreshes the widget at once. Load Bots before configuring; reconfiguring
 loads the saved dock settings.
 
+Polish: private names and pictures follow only **Show private content**, and
+the configuration explains home screen visibility. A failed or dropped roster
+request no longer clears the in-memory roster, so tiles survive ordinary
+disconnection; sign-out, account change and app lock still clear it, and taps
+revalidate against the server; the cache can only agree with the fresh roster.
+Locking the app clears it, so unlocking needs Bots opened again. A header with a
+48dp settings shortcut and two tile sizes scale to the widget (minimum height
+112dp). After process death, open Bots to reload the roster.
+Not yet device tested.
+
 ## Device checks
 
 Phases 1 and 2 passed Samsung device testing as reported by the project owner.

@@ -110,6 +110,7 @@ class AgentDockTest {
         val widget = host.getViewFor(id)
         assertEquals(0, widget.findViewById<LinearLayout>(R.id.dock_rows).childCount)
         assertEquals(View.VISIBLE, widget.findViewById<View>(R.id.dock_message).visibility)
+        assertNotNull(widget.findViewById<View>(R.id.dock_settings))
     }
 
     @Test fun revokedRenamedOrReplacedBotsAndWrongChatsCannotOpen() {
@@ -131,5 +132,66 @@ class AgentDockTest {
         assertNull(dockChat(BotProfile("alpha"), listOf(right)))
         assertNull(dockChat(BotProfile("alpha", canonicalSession = BotCanonicalSession(" ", null, null, null)), listOf(right)))
         assertNull(dockChat(bot, listOf(right.copy(title = "Other"))))
+    }
+
+    @Test fun gridScalesWithSizeAndHandlesUnknownOrEmptyDimensions() {
+        assertEquals(DockGrid(1, 1, false), dockGrid(0, 0, 3))
+        assertEquals(DockGrid(1, 1, false), dockGrid(180, 120, 0))
+        assertEquals(DockGrid(3, 1, false), dockGrid(180, 120, 6))
+        assertEquals(DockGrid(6, 1, false), dockGrid(360, 120, 6))
+        assertEquals(DockGrid(3, 2, false), dockGrid(180, 240, 6))
+        // Few agents in a roomy widget get large tiles and no empty second row.
+        assertEquals(DockGrid(2, 1, true), dockGrid(300, 180, 2))
+    }
+
+    private val alphaBot = BotProfile("alpha", canonicalSession = BotCanonicalSession("chat-alpha", null, null, null), hasAvatar = true)
+    private val bitmap get() = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
+
+    @Test fun labelsFollowOnlyThePrivacyChoice() {
+        assertEquals(alphaBot.displayLabel, dockLabel(true, alphaBot, 0))
+        assertNotEquals(alphaBot.displayLabel, dockLabel(false, alphaBot, 0))
+        assertFalse(WidgetSettings().showPrivateContent)
+    }
+
+    @Test fun cacheSurvivesFailedRefreshesButNotScopeOrRevocationChanges() {
+        val cache = DockCache()
+        assertTrue(cache.update(scope, listOf(alphaBot)))
+        cache.putAvatar("alpha", bitmap)
+        assertEquals(listOf(alphaBot), cache.bots(scope))
+        assertNotNull(cache.picture(alphaBot))
+        // Another account, profile, locked or signed out reads nothing.
+        assertNull(cache.bots(scope.copy(signIn = "other")))
+        assertNull(cache.bots(scope.copy(profile = "other")))
+        assertNull(cache.bots(null))
+        // The same roster again changes nothing; a new canonical chat drops the old picture.
+        assertFalse(cache.update(scope, listOf(alphaBot)))
+        val replaced = alphaBot.copy(canonicalSession = BotCanonicalSession("chat-new", null, null, null))
+        assertTrue(cache.update(scope, listOf(replaced)))
+        assertNull(cache.picture(replaced))
+        // A loaded roster without the agent (revoked or hidden) removes it.
+        assertTrue(cache.update(scope, listOf(replaced.copy(isHiddenByMeta = true))))
+        assertEquals(emptyList<BotProfile>(), cache.bots(scope))
+        // Locking or losing the scope clears everything.
+        cache.update(scope, listOf(alphaBot))
+        cache.putAvatar("alpha", bitmap)
+        assertTrue(cache.update(null, listOf(alphaBot)))
+        assertNull(cache.bots(scope))
+        assertNull(cache.picture(alphaBot))
+        cache.update(scope, listOf(alphaBot))
+        cache.clear()
+        assertNull(cache.bots(scope))
+    }
+
+    @Test fun cachedDataNeverGrantsAccessWithoutAFreshMatch() {
+        val cached = listOf(alphaBot)
+        assertTrue(cachedMatches(alpha, alphaBot, cached))
+        assertFalse(cachedMatches(alpha, alphaBot, null)) // locked, signed out or cleared
+        assertFalse(cachedMatches(alpha, alphaBot, emptyList()))
+        // Cache from before the agent's chat was replaced disagrees with the fresh roster.
+        val fresh = alphaBot.copy(canonicalSession = BotCanonicalSession("chat-new", null, null, null))
+        assertFalse(cachedMatches(alpha, fresh, cached))
+        // And a fresh roster that no longer matches the selection cannot be authorized by the cache.
+        assertFalse(alpha.matches(fresh))
+        assertNull(dockChat(fresh, listOf(BotChatLookupRow("chat-alpha", title = "Bot Chat"))))
     }
 }

@@ -135,7 +135,7 @@ open class LauncherWidgetConfigActivity : ComponentActivity() {
                         ConduitSettingsCard(modifier = Modifier.fillMaxWidth()) {
                             SettingsToggleRow(
                                 title = tr("Show private content"),
-                                subtitle = if (dock) tr("Show agent names and pictures when app lock is off.")
+                                subtitle = if (dock) tr("Show agent names and pictures on your home screen, where anyone who can see or unlock your phone can read them. Opening a chat still follows your app lock.")
                                 else tr("Off keeps this widget to generic actions. Widgets that show chat or agent details will follow this choice."),
                                 checked = showPrivate,
                                 onCheckedChange = { if (dock) dockPrivate = it else launcherPrivate = it },
