@@ -269,7 +269,9 @@ internal suspend fun resolveDockTap(
     }
 }
 
-internal fun dockChat(bot: BotProfile, rows: List<BotChatLookupRow>): String? =
-    rows.singleOrNull { row ->
-        row.isCanonicalTitle() && (bot.canonicalSessionId?.let { it == row.id || it == row.resolvedId } ?: true)
+internal fun dockChat(bot: BotProfile, rows: List<BotChatLookupRow>): String? {
+    val canonical = bot.canonicalSessionId?.takeIf { it.isNotBlank() } ?: return null
+    return rows.singleOrNull { row ->
+        row.isCanonicalTitle() && (canonical == row.id || canonical == row.resolvedId)
     }?.resumeTargetId
+}

@@ -127,6 +127,9 @@ class AgentDockTest {
         assertNull(dockChat(bot, listOf(wrong)))
         assertEquals("tip", dockChat(bot, listOf(wrong, right)))
         assertNull(dockChat(BotProfile("alpha"), listOf(wrong, right)))
+        // Exactly one Bot Chat row still cannot open without a canonical session.
+        assertNull(dockChat(BotProfile("alpha"), listOf(right)))
+        assertNull(dockChat(BotProfile("alpha", canonicalSession = BotCanonicalSession(" ", null, null, null)), listOf(right)))
         assertNull(dockChat(bot, listOf(right.copy(title = "Other"))))
     }
 }
