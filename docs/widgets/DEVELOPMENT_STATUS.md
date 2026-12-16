@@ -1,11 +1,12 @@
 # Development status
 
 Phase 0 records a source investigation at Android `def05c8f9342` and iOS
-`4e3f7c1b23cd4ecb6dea93b08c6de7136ad5bde3`. The implementation, device
-acceptance tests and performance measurements are future work.
+`4e3f7c1b23cd4ecb6dea93b08c6de7136ad5bde3`. Device acceptance tests and
+performance measurements are still future work.
 
 | Area | Status |
 | --- | --- |
+| Phase 1 (Quick Assistant) | Implemented, awaiting device checks. `LauncherWidget` keeps its provider identity and redraws on `onAppWidgetOptionsChanged`. Height below 110 dp, or unknown, draws `widget_launcher_compact`; otherwise `widget_launcher` (expanded). Open, New Chat and Talk links are unchanged. Resizable down to one row (`minResizeHeight` 56 dp). Controls are at least 48 dp tall; the Open mark has a content description. No new dependencies, requests or services. |
 | Android baseline | Verified existing RemoteViews provider, launcher resources, launch handlers and code paths for account, voice, roster, Pulse and notifications. |
 | iOS comparison | Verified WidgetKit configuration and snapshot code by source inspection. Runtime behavior and launcher rendering were outside Phase 0. |
 | Rendering recommendation | Extend RemoteViews and retain the existing provider identity. Revisit Glance if layout complexity warrants a measured comparison. |
