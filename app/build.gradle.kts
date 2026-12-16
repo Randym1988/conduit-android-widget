@@ -58,7 +58,7 @@ android {
             // pairing untouched. No versionNameSuffix: the in-app updater
             // would rank "-debug" below the release and offer a broken update.
             applicationIdSuffix = ".debug"
-            buildConfigField("String", "BUILD_COMMIT", "\"${gitCommit.get()}\"")
+            buildConfigField("String", "BUILD_COMMIT", "\"${runCatching { gitCommit.get() }.getOrDefault("unknown")}\"")
         }
         release {
             // Shrinking is left OFF on purpose for the first release: nothing
