@@ -2,8 +2,11 @@ package app.conduit.android.data
 
 import java.io.File
 import java.nio.file.Files
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -42,6 +45,34 @@ class BotPictureStoreTest {
         assertNull(store.read("atlas"))
         assertNull(store.read("nova"))
         assertTrue(store.put("atlas", byteArrayOf(3)))
+    }
+
+    @Test
+    fun `a fetch finishing after clear neither stores nor returns the old picture`() = runTest {
+        val store = store()
+        val gate = CompletableDeferred<ByteArray?>()
+        val result = async { store.resolve("atlas", fetch = { gate.await() }, scope = this) }
+        runCurrent()
+        store.clear()
+        gate.complete(byteArrayOf(7))
+        assertNull(result.await())
+        assertNull(store.read("atlas"))
+    }
+
+    @Test
+    fun `a background refresh finishing after clear neither stores nor reports`() = runTest {
+        val store = store()
+        store.put("atlas", byteArrayOf(1))
+        now += 5_000L // stale
+        val gate = CompletableDeferred<ByteArray?>()
+        var reported = false
+        assertArrayEquals(byteArrayOf(1), store.resolve("atlas", fetch = { gate.await() }, scope = this) { reported = true })
+        runCurrent()
+        store.clear()
+        gate.complete(byteArrayOf(9))
+        advanceUntilIdle()
+        assertFalse(reported)
+        assertNull(store.read("atlas"))
     }
 
     @Test
