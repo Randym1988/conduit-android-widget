@@ -175,10 +175,15 @@ Where a launcher cannot reconfigure, remove the widget and add it again.
 **Agent Dock** is a separate picker entry. Open Bots in Conduit to load the
 roster **before** adding or reconfiguring a dock (the picker lists only
 loaded agents, and Save needs a signed-in, unlocked account), then select and order up to six agents in the widget settings.
-The dock shows as many tiles as its size allows. It offers generic labels by
-default. Enabling private content shows available names and pictures when
-app lock is off. Tapping a tile opens its existing Bot Chat after checking
-access. If the chat is unavailable, open it first from Bots in Conduit.
+The dock has a compact header with a settings shortcut. Its tiles and
+pictures scale with the widget (up to six agents, two rows). It offers generic
+labels by default. **Show private content** puts agent names and pictures on
+the home screen for anyone who can see or unlock the phone; it does not depend
+on app lock, which still guards opening a chat. The last loaded roster stays
+on screen while Conduit is briefly disconnected (kept in memory only, cleared
+on sign-out, account change and app lock, and never used as authorization).
+Tapping a tile opens its existing Bot Chat after checking access. If the chat
+is unavailable, open it first from Bots in Conduit.
 Restored docks need their agents selected again.
 
 Current limits: the widget shows no

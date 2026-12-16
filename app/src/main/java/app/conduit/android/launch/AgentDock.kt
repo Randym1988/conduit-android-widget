@@ -55,7 +55,10 @@ internal fun DockBot.matches(bot: BotProfile): Boolean =
     bot.name == id && !bot.isHiddenByMeta &&
         bot.canonicalSessionId == canonicalChat
 
-/** A process-local projection of the roster and pictures already loaded by Conduit. */
+/**
+ * A process-local projection of the roster and pictures already loaded by Conduit.
+ * It is memory only and never authorization: taps revalidate against the server.
+ */
 internal class AgentDockState(private val app: ConduitApp) {
     private val prefs by lazy { app.getSharedPreferences("agent_dock_sign_in", Context.MODE_PRIVATE) }
     private val changes = MutableStateFlow(0)
@@ -88,8 +91,11 @@ internal class AgentDockState(private val app: ConduitApp) {
 
     @Synchronized fun roster(generation: Long, bots: List<BotProfile>?) {
         if (generation != currentGeneration || generation != app.connection.dockGeneration.get()) return
+        // A failed or dropped request is not a revocation: keep the last roster. Only a
+        // loaded roster, sign-out or account change updates or clears what the widget shows.
+        if (bots == null) return
         val current = scope()
-        val visible = bots?.filterNot { it.isHiddenByMeta }.takeIf { current != null }
+        val visible = bots.filterNot { it.isHiddenByMeta }.takeIf { current != null }
         if (current == catalogScope && visible == catalog) return
         if (current != catalogScope || visible == null) avatars.evictAll()
         val previous = catalog.orEmpty().associateBy { it.name }
@@ -123,20 +129,34 @@ internal class AgentDockState(private val app: ConduitApp) {
     }
 
     @Synchronized fun bots(): List<BotProfile>? =
-        catalog.takeIf { scope() != null && scope() == catalogScope && app.connection.status.value.connected }
+        catalog.takeIf { scope() != null && scope() == catalogScope }
 
     @Synchronized fun picture(bot: BotProfile): Bitmap? =
         avatars.get(bot.name).takeIf { bot.hasAvatar }
 
     fun connected() = app.connection.status.value.connected
 
-    fun privateAllowed() = app.connection.savedCredentials()?.requireBiometric == false &&
-        !app.appLock.locked.value
-
     @Synchronized fun changed() {
         changes.value += 1
         AgentDockWidget.refreshAll(app)
     }
+}
+
+internal data class DockGrid(val columns: Int, val rows: Int, val large: Boolean)
+
+private const val DOCK_HEADER_DP = 40
+private const val DOCK_PADDING_DP = 8
+private const val DOCK_MIN_TILE_DP = 56
+private const val DOCK_LARGE_TILE_DP = 76
+
+/** Sizes the tile grid from the widget's size in dp. Unknown sizes (0) read as one compact row. */
+internal fun dockGrid(widthDp: Int, heightDp: Int, count: Int): DockGrid {
+    val width = widthDp - DOCK_PADDING_DP
+    val height = heightDp - DOCK_HEADER_DP - DOCK_PADDING_DP
+    val columns = minOf((width / DOCK_MIN_TILE_DP).coerceIn(1, DOCK_LIMIT), count.coerceAtLeast(1))
+    val rows = minOf((height / DOCK_MIN_TILE_DP).coerceIn(1, 2), (count + columns - 1) / columns)
+    val tile = minOf(width / columns, height / rows)
+    return DockGrid(columns, rows, tile >= DOCK_LARGE_TILE_DP)
 }
 
 class AgentDockWidget : AppWidgetProvider() {
@@ -173,6 +193,10 @@ class AgentDockWidget : AppWidgetProvider() {
             views.setTextColor(R.id.dock_message, text)
             views.removeAllViews(R.id.dock_rows)
             views.setViewVisibility(R.id.dock_message, View.VISIBLE)
+            views.setTextColor(R.id.dock_title, text)
+            views.setInt(R.id.dock_settings, "setColorFilter", text)
+            views.setOnClickPendingIntent(R.id.dock_settings, PendingIntent.getActivity(context, 0,
+                setupIntent(context, id, AgentDockConfigActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             val roster = state?.bots()
             val scoped = selection?.takeIf { it.scope == state?.scope() }
             val available = scoped?.bots?.mapIndexedNotNull { slot, target ->
@@ -183,27 +207,26 @@ class AgentDockWidget : AppWidgetProvider() {
                     selection == null || selection.bots.isEmpty() -> tr("Choose agents")
                     state?.scope() == null -> tr("Open Conduit to unlock or sign in")
                     scoped == null -> tr("Agent Dock unavailable for this account")
-                    !state.connected() -> tr("Disconnected")
                     roster == null -> tr("Open Bots to load your agents")
+                    !state.connected() -> tr("Disconnected")
                     else -> tr("Selected agents are unavailable")
                 }
                 views.setTextViewText(R.id.dock_message, message)
                 val activity = if (selection == null || selection.bots.isEmpty()) AgentDockConfigActivity::class.java else MainActivity::class.java
-                val open = Intent(context, activity)
-                    .setData(Uri.Builder().scheme("conduit").authority("dock-setup").appendPath(id.toString()).build())
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
                 views.setOnClickPendingIntent(R.id.dock_message,
-                    PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                    PendingIntent.getActivity(context, 0, setupIntent(context, id, activity), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
                 return views
             }
             views.setViewVisibility(R.id.dock_message, View.GONE)
-            val columns = ((options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180) - 12) / 56).coerceIn(1, 6)
-            val rows = if (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) >= 152) 2 else 1
-            val showPrivate = settings.showPrivateContent && state?.privateAllowed() == true
-            available.take(columns * rows).chunked(columns).forEach { group ->
+            val shown = dockGrid(
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180),
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT), available.size)
+            val showPrivate = settings.showPrivateContent
+            val tileLayout = if (shown.large) R.layout.widget_agent_dock_tile else R.layout.widget_agent_dock_tile_compact
+            available.take(shown.columns * shown.rows).chunked(shown.columns).forEach { group ->
                 val row = RemoteViews(context.packageName, R.layout.widget_agent_dock_row)
                 group.forEach { (slot, bot) ->
-                    val tile = RemoteViews(context.packageName, R.layout.widget_agent_dock_tile)
+                    val tile = RemoteViews(context.packageName, tileLayout)
                     val label = if (showPrivate) bot.displayLabel else trf("Agent %s", (slot + 1).toString())
                     tile.setInt(R.id.dock_tile, "setBackgroundResource", card)
                     tile.setTextColor(R.id.dock_label, text)
@@ -217,6 +240,10 @@ class AgentDockWidget : AppWidgetProvider() {
             }
             return views
         }
+
+        private fun setupIntent(context: Context, id: Int, activity: Class<*>) = Intent(context, activity)
+            .setData(Uri.Builder().scheme("conduit").authority("dock-setup").appendPath(id.toString()).build())
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
 
         internal fun pending(context: Context, tap: DockTap): PendingIntent =
             PendingIntent.getActivity(context, 0, Intent(Intent.ACTION_VIEW, tap.uri(), context, MainActivity::class.java)

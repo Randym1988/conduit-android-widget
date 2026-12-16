@@ -110,6 +110,7 @@ class AgentDockTest {
         val widget = host.getViewFor(id)
         assertEquals(0, widget.findViewById<LinearLayout>(R.id.dock_rows).childCount)
         assertEquals(View.VISIBLE, widget.findViewById<View>(R.id.dock_message).visibility)
+        assertNotNull(widget.findViewById<View>(R.id.dock_settings))
     }
 
     @Test fun revokedRenamedOrReplacedBotsAndWrongChatsCannotOpen() {
@@ -131,5 +132,14 @@ class AgentDockTest {
         assertNull(dockChat(BotProfile("alpha"), listOf(right)))
         assertNull(dockChat(BotProfile("alpha", canonicalSession = BotCanonicalSession(" ", null, null, null)), listOf(right)))
         assertNull(dockChat(bot, listOf(right.copy(title = "Other"))))
+    }
+
+    @Test fun gridScalesWithSizeAndHandlesUnknownDimensions() {
+        assertEquals(DockGrid(1, 1, false), dockGrid(0, 0, 3))
+        assertEquals(DockGrid(3, 1, false), dockGrid(180, 110, 6))
+        assertEquals(DockGrid(6, 1, false), dockGrid(360, 110, 6))
+        assertEquals(DockGrid(3, 2, false), dockGrid(180, 240, 6))
+        // Few agents in a roomy widget get large tiles and no empty second row.
+        assertEquals(DockGrid(2, 1, true), dockGrid(300, 180, 2))
     }
 }
