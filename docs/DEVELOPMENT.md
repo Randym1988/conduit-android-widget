@@ -155,8 +155,9 @@ prints the SHA-256, which stays the same across runs when the key is in use.
 The application ID (`.debug` suffix) and Git commit build id are unchanged.
 
 Owner setup from a phone: open the repository in a Codespace from the GitHub
-mobile site (Code > Codespaces), run `gh auth login` in its terminal if
-`gh secret set` is refused, then paste:
+mobile site (Code > Codespaces), run `unset GITHUB_TOKEN` and then
+`gh auth login` in its terminal (the Codespace token cannot write secrets), and
+paste the following in that same terminal:
 
 ```bash
 R=Randym1988/conduit-android-widget
