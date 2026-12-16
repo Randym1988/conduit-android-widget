@@ -141,6 +141,38 @@ Exact Gradle differences vs local `./tools/check.sh --android`:
 
 Results should agree; under memory pressure the builds can still fail differently by machine.
 
+### Optional persistent debug signing (this fork's CI)
+
+CI debug APKs are normally signed with a throwaway key, so a new CI APK cannot
+update an earlier one (uninstall first). To keep one key, give the repository
+two Actions secrets, `CONDUIT_DEV_KEYSTORE_BASE64` and
+`CONDUIT_DEV_KEYSTORE_PASSWORD`. Use a dedicated development key, never a
+release key. `workflow_dispatch` and `master` runs then sign the debug APK with
+it (alias `conduit-dev`, same key and store password). `pull_request` runs never
+receive the secrets and always use the default debug key, as do runs without
+the secrets and local builds. The "Show debug APK signing certificate" step
+prints the SHA-256, which stays the same across runs when the key is in use.
+The application ID (`.debug` suffix) and Git commit build id are unchanged.
+
+Owner setup from a phone: open the repository in a Codespace from the GitHub
+mobile site (Code > Codespaces), run `gh auth login` in its terminal if
+`gh secret set` is refused, then paste:
+
+```bash
+R=Randym1988/conduit-android-widget
+P=$(openssl rand -hex 16)
+keytool -genkeypair -keystore dev.jks -alias conduit-dev -keyalg RSA -keysize 3072 \
+  -validity 9125 -storepass "$P" -keypass "$P" -dname "CN=Conduit development"
+base64 -w0 dev.jks | gh secret set CONDUIT_DEV_KEYSTORE_BASE64 -R "$R"
+printf %s "$P" | gh secret set CONDUIT_DEV_KEYSTORE_PASSWORD -R "$R"
+rm dev.jks; unset P
+```
+
+Then run the CI workflow manually (Actions > CI > Run workflow) and install the
+APK once after uninstalling the older debug app. Back up nothing from the
+Codespace: if the key is lost, rerun the commands and uninstall once. Delete
+the secrets to return to the default key.
+
 ## Repo Invariant Checks (`tools/ci/check_repo.py`)
 
 `tools/ci/check_repo.py` is a fast, zero-dependency Python check (standard library only). Run it
