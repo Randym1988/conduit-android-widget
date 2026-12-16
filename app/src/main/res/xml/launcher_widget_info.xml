@@ -10,4 +10,6 @@
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_launcher"
     android:description="@string/widget_launcher_description"
+    android:configure="app.conduit.android.launch.LauncherWidgetConfigActivity"
+    android:widgetFeatures="reconfigurable"
     android:widgetCategory="home_screen" />

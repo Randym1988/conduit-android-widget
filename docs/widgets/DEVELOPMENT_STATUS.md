@@ -7,10 +7,24 @@ performance measurements are still future work.
 | Area | Status |
 | --- | --- |
 | Phase 1 (Quick Assistant) | Implemented, awaiting device checks. `LauncherWidget` keeps its provider identity and redraws on `onAppWidgetOptionsChanged`. Height below 110 dp, or unknown, draws `widget_launcher_compact`; otherwise `widget_launcher` (expanded). Open, New Chat and Talk links are unchanged. Resize minimums are 180 × 56 dp, subject to launcher grid and padding. At the declared sizes, controls have 48 dp touch targets and labels can ellipsize; the Open mark has a content description. No new dependencies, requests or services. |
+| Phase 2 (Configuration and appearance) | Implemented; CI and device checks pending. `LauncherWidgetConfigActivity` (exported for the launcher, checks the id belongs to this provider, result stays CANCELED until Save) edits `WidgetSettings`: Follow app / Light / Dark and Show private content (default off, reserved; nothing private is rendered). `WidgetSettingsStore` keeps one versioned JSON value per appWidgetId in the `conduit_widget_settings` preferences; missing, damaged or newer values read as defaults. The provider deletes settings in `onDeleted`, moves them in `onRestored`, and redraws on save and when the app theme changes. `widgetFeatures="reconfigurable"` enables reconfiguring on Android 9+ launchers; elsewhere remove and re-add. Existing placements keep working with defaults, and the provider identity is unchanged. No dependencies, requests, services or credential changes. |
 | Android baseline | Verified existing RemoteViews provider, launcher resources, launch handlers and code paths for account, voice, roster, Pulse and notifications. |
 | iOS comparison | Verified WidgetKit configuration and snapshot code by source inspection. Runtime behavior and launcher rendering were outside Phase 0. |
 | Rendering recommendation | Extend RemoteViews and retain the existing provider identity. Revisit Glance if layout complexity warrants a measured comparison. |
 | Data access | Start with generic actions and bounded projections of already loaded data. No additional backend service is required. |
+
+## Phase 2 checks not performed
+
+Not run by the author (no Android SDK or network in the authoring environment):
+Gradle build, unit tests, lint and `./tools/check.sh --android`; run them in CI.
+Device checks still to do: first-add configure and cancel on a reference and
+a Samsung launcher; reconfigure from the widget menu; launcher without
+reconfigure support; two instances with different settings after resize,
+reboot, force-stop and app update; launcher restore to a new device; widget
+redraw when the device flips between light and dark with Follow app on System
+(only redrawn on the next update, not on a system theme change alone);
+contrast in both palettes with large font and high contrast; TalkBack on the
+configuration screen; RTL and API 26.
 
 ## Open decisions
 

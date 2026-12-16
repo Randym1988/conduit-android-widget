@@ -166,7 +166,13 @@ three buttons (**Open Conduit**, **New Chat**, and **Talk**) that open the
 `conduit://widget/v1/…` links above. The Quick Settings tile (**Conduit**,
 subtitle **New Chat**) is a one-shot launcher, not an on/off toggle: tapping
 it unlocks the phone if needed and opens a new chat through the same
-`newChat` link. Current limits: the widget shows no
+`newChat` link. Each placed widget has its own settings, shown when it is
+added and, on launchers that support reconfiguring (Android 9 and later), from
+the launcher's widget menu: **Follow app** (default), **Light** or **Dark**
+colours, and **Show private content** (off by default; no widget shows
+private content yet). Backing out of the first setup removes the new widget.
+Where a launcher cannot reconfigure, remove the widget and add it again.
+Current limits: the widget shows no
 workspace or profile labels, no resume-last-chat title, and no chats list;
 there are no Bots, Pulse, Usage, or Conduit-chan widgets. The iOS Siri-style
 shortcuts (Send to Hermes, Log to Hermes, Call a bot, Ask about the screen)
