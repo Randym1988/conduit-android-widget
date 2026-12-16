@@ -314,6 +314,11 @@ class ConduitApp : Application() {
         )
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        app.conduit.android.launch.LauncherWidget.refreshAll(this)
+    }
+
     override fun onCreate() {
         super.onCreate()
         // The app language first: every string and date below follows it.

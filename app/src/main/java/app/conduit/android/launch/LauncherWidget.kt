@@ -8,10 +8,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.content.res.Configuration
 import android.widget.RemoteViews
 import app.conduit.android.MainActivity
 import app.conduit.android.R
 import app.conduit.android.data.tr
+import app.conduit.android.ui.theme.AppearanceSettings
 
 /**
  * The home-screen launcher widget: open Conduit, start a new chat, or talk
@@ -32,16 +34,34 @@ class LauncherWidget : AppWidgetProvider() {
         newOptions: Bundle,
     ) {
         val height = newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
-        manager.updateAppWidget(appWidgetId, views(context, height))
+        manager.updateAppWidget(appWidgetId, views(context, height, WidgetSettingsStore.load(context, appWidgetId)))
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        for (id in appWidgetIds) WidgetSettingsStore.delete(context, id)
+    }
+
+    /** The launcher restored widgets under new ids (after a backup or a launcher change). */
+    override fun onRestored(context: Context, oldWidgetIds: IntArray, newWidgetIds: IntArray) {
+        WidgetSettingsStore.restore(context, oldWidgetIds, newWidgetIds)
     }
 
     companion object {
         private const val EXPANDED_MIN_HEIGHT_DP = 110
 
-        private fun views(context: Context, heightDp: Int): RemoteViews {
+        private fun views(context: Context, heightDp: Int, settings: WidgetSettings): RemoteViews {
             val expanded = heightDp >= EXPANDED_MIN_HEIGHT_DP
             val layout = if (expanded) R.layout.widget_launcher else R.layout.widget_launcher_compact
             val views = RemoteViews(context.packageName, layout)
+            val dark = settings.isDark(AppearanceSettings.preference, systemDark(context))
+            views.setInt(R.id.widget_root, "setBackgroundResource", if (dark) R.drawable.widget_background else R.drawable.widget_background_light)
+            val buttonBackground = if (dark) R.drawable.widget_button_background else R.drawable.widget_button_background_light
+            val textColor = context.getColor(if (dark) R.color.widget_text_dark else R.color.widget_text_light)
+            for (id in intArrayOf(R.id.widget_new_chat, R.id.widget_talk)) {
+                views.setInt(id, "setBackgroundResource", buttonBackground)
+                views.setTextColor(id, textColor)
+            }
+            if (expanded) views.setTextColor(R.id.widget_title, textColor)
             val openLabel = tr("Open Conduit")
             views.setContentDescription(R.id.widget_open, openLabel)
             if (expanded) views.setTextViewText(R.id.widget_title, openLabel)
@@ -51,6 +71,15 @@ class LauncherWidget : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_new_chat, tap(context, WidgetLaunchLink.NEW_CHAT, 2))
             views.setOnClickPendingIntent(R.id.widget_talk, tap(context, WidgetLaunchLink.TALK, 3))
             return views
+        }
+
+        private fun systemDark(context: Context) =
+            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+        /** Redraws one widget, e.g. after its settings were saved. */
+        fun refresh(context: Context, id: Int) {
+            val manager = AppWidgetManager.getInstance(context)
+            LauncherWidget().onAppWidgetOptionsChanged(context, manager, id, manager.getAppWidgetOptions(id))
         }
 
         /** An intent that opens the app on [link]; also what the shortcuts use. */

@@ -1,16 +1,42 @@
 # Development status
 
 Phase 0 records a source investigation at Android `def05c8f9342` and iOS
-`4e3f7c1b23cd4ecb6dea93b08c6de7136ad5bde3`. Device acceptance tests and
-performance measurements are still future work.
+`4e3f7c1b23cd4ecb6dea93b08c6de7136ad5bde3`. Performance measurements remain future work.
 
 | Area | Status |
 | --- | --- |
-| Phase 1 (Quick Assistant) | Implemented, awaiting device checks. `LauncherWidget` keeps its provider identity and redraws on `onAppWidgetOptionsChanged`. Height below 110 dp, or unknown, draws `widget_launcher_compact`; otherwise `widget_launcher` (expanded). Open, New Chat and Talk links are unchanged. Resize minimums are 180 × 56 dp, subject to launcher grid and padding. At the declared sizes, controls have 48 dp touch targets and labels can ellipsize; the Open mark has a content description. No new dependencies, requests or services. |
+| Phase 1 (Quick Assistant) | Implemented. Ten Samsung device tests were reported successful for Phase 1. `LauncherWidget` keeps its provider identity and redraws on `onAppWidgetOptionsChanged`. Height below 110 dp, or unknown, draws `widget_launcher_compact`; otherwise `widget_launcher` (expanded). Open, New Chat and Talk links are unchanged. Resize minimums are 180 × 56 dp, subject to launcher grid and padding. At the declared sizes, controls have 48 dp touch targets and labels can ellipsize; the Open mark has a content description. No new dependencies, requests or services. |
+| Phase 2 (Configuration and appearance) | Implemented. `LauncherWidgetConfigActivity` (exported for the launcher, checks provider ownership at launch and save, and returns CANCELED unless the user saves) edits `WidgetSettings`: Follow app / Light / Dark and Show private content (default off, reserved; nothing private is rendered). `WidgetSettingsStore` keeps one versioned JSON value per appWidgetId in the `conduit_widget_settings` preferences; missing, damaged or newer values read as defaults. The provider deletes settings in `onDeleted`, restores appearance and clears private display permission in `onRestored`, and redraws on save, app theme changes and Android configuration changes delivered while the app process is running. When the process is stopped, the launcher may retain the last appearance until the next widget update or app start. `widgetFeatures="reconfigurable"` enables reconfiguring on Android 9+ launchers; elsewhere remove and re-add. Existing placements keep working with defaults, and the provider identity is unchanged. No dependencies, requests, services or credential changes. |
 | Android baseline | Verified existing RemoteViews provider, launcher resources, launch handlers and code paths for account, voice, roster, Pulse and notifications. |
 | iOS comparison | Verified WidgetKit configuration and snapshot code by source inspection. Runtime behavior and launcher rendering were outside Phase 0. |
 | Rendering recommendation | Extend RemoteViews and retain the existing provider identity. Revisit Glance if layout complexity warrants a measured comparison. |
 | Data access | Start with generic actions and bounded projections of already loaded data. No additional backend service is required. |
+
+## Phase 2 device checks
+
+Device checks still to do: first-add configure and cancel on a reference and
+a Samsung launcher; reconfigure from the widget menu; launcher without
+reconfigure support; two instances with different settings after resize,
+reboot, force-stop and app update; launcher restore to a new device; widget
+redraw when the device flips between light and dark with Follow app on System,
+including when the app is in the background or its process has stopped;
+contrast in both palettes with large font and high contrast; TalkBack on the
+configuration screen; RTL and API 26.
+
+## Phase 2 device report: configuration did not launch
+
+The CI debug APK for `bd84907` was unpacked: the package is
+`app.conduit.android.debug`, the provider XML has `configure` set to the
+exported activity (which carries `APPWIDGET_CONFIGURE`) and
+`widgetFeatures=reconfigurable`. The source and APK are correct, so the failure
+was not reproduced from the package. Unverified likely causes on the device:
+the new APK did not replace the running one (CI debug keys change per run, so
+an update over an earlier CI APK is refused until it is uninstalled), or One
+UI Home kept the old provider info. A regression test now resolves `configure`
+against the installed package. Debug builds show the Git commit under Settings >
+Updates > App version > Debug build, so the installed build can be confirmed.
+If it matches and configuration still does not open, uninstall, reinstall,
+restart the launcher and add a fresh widget.
 
 ## Open decisions
 
