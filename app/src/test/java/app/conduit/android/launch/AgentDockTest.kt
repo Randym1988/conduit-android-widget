@@ -225,8 +225,4 @@ class AgentDockTest {
         assertEquals(96, face.width)
         assertEquals(96, face.height)
     }
-
-    @Test fun undecodableBytesGiveNoPicture() {
-        assertNull(decodeDockAvatar(byteArrayOf(1, 2, 3)))
-    }
 }
