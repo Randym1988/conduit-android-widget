@@ -173,7 +173,8 @@ colours, and **Show private content** (off by default). Backing out of the first
 Where a launcher cannot reconfigure, remove the widget and add it again.
 
 **Agent Dock** is a separate picker entry. Open Bots in Conduit to load the
-roster, then select and order up to six agents in the widget settings.
+roster **before** adding or reconfiguring a dock (the picker lists only
+loaded agents, and Save needs a signed-in, unlocked account), then select and order up to six agents in the widget settings.
 The dock shows as many tiles as its size allows. It offers generic labels by
 default. Enabling private content shows available names and pictures when
 app lock is off. Tapping a tile opens its existing Bot Chat after checking

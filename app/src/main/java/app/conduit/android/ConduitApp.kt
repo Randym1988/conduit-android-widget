@@ -699,6 +699,8 @@ class ConduitApp : Application() {
         }
         connectivityManager?.registerDefaultNetworkCallback(callback)
 
+        appScope.launch { appLock.locked.collect { agentDock.changed() } }
+
         // Issue #208: wake running loop on recoverable socket drop to return to 20 s pace.
         appScope.launch {
             var wasConnected = false

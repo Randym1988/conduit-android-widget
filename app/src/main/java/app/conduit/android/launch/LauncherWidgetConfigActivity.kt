@@ -72,9 +72,9 @@ open class LauncherWidgetConfigActivity : ComponentActivity() {
             finish()
             return
         }
-        val saved = WidgetSettingsStore.load(this, id)
         val state = if (dock) (application as? ConduitApp)?.agentDock else null
-        val initial = if (dock) WidgetSettingsStore.loadDock(this, id).second else null
+        val (saved, initial) = if (dock) WidgetSettingsStore.loadDock(this, id)
+        else WidgetSettingsStore.load(this, id) to null
         setContent {
             ConduitTheme {
                 var appearance by rememberSaveable { mutableStateOf(saved.appearance) }
@@ -148,7 +148,8 @@ open class LauncherWidgetConfigActivity : ComponentActivity() {
                             onClick = {
                                 val settings = WidgetSettings(appearance, showPrivate)
                                 if (dock) {
-                                    if (state?.scope() != scope) return@ConduitAccentButton
+                                    // Saving without a signed-in, unlocked account would erase the saved agents.
+                                    if (scope == null || state?.scope() != scope) return@ConduitAccentButton
                                     val previous = initial?.takeIf { it.scope == scope }?.bots.orEmpty()
                                     val live = state?.bots().orEmpty()
                                     if (selected.any { it !in previous && live.none(it::matches) }) return@ConduitAccentButton

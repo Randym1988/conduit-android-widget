@@ -19,7 +19,11 @@ instance saves an ordered selection for one dashboard, sign-in and profile.
 The widget uses roster and avatar data already loaded by Conduit. Opening Bots
 warms the roster if the app has just started. Restore keeps appearance and
 clears the targets and privacy opt-in. Home screen actions verify current
-roster access before opening an existing canonical Bot Chat.
+roster access before opening an existing canonical Bot Chat. A selected agent
+is pinned to the Bot Chat it had when chosen and becomes unavailable if that
+chat changes, so a replaced agent never opens another chat. Locking the app
+refreshes the widget at once. Load Bots before configuring; reconfiguring
+loads the saved dock settings.
 
 ## Device checks
 

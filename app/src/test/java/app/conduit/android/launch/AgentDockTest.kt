@@ -49,6 +49,16 @@ class AgentDockTest {
         assertEquals(listOf(alpha), WidgetSettingsStore.loadDock(app, 2).second?.bots)
     }
 
+    @Test fun dockSettingsSurviveResaveAndStayApartFromLauncherSettings() {
+        bind(1)
+        val settings = WidgetSettings(WidgetAppearance.LIGHT, false)
+        assertTrue(WidgetSettingsStore.saveDock(app, 1, settings, selection))
+        assertEquals(WidgetSettings(), WidgetSettingsStore.load(app, 1))
+        val (saved, initial) = WidgetSettingsStore.loadDock(app, 1)
+        assertTrue(WidgetSettingsStore.saveDock(app, 1, saved.copy(appearance = WidgetAppearance.DARK), initial))
+        assertEquals(WidgetAppearance.DARK to selection, WidgetSettingsStore.loadDock(app, 1).let { it.first.appearance to it.second })
+    }
+
     @Test fun overlappingRestoreRetainsAppearanceAndDropsAuthorizationAndTargets() {
         bind(1)
         bind(2)
@@ -108,6 +118,10 @@ class AgentDockTest {
         assertFalse(alpha.matches(bot.copy(isHiddenByMeta = true)))
         assertFalse(alpha.matches(bot.copy(name = "new-alpha", previousNames = listOf("alpha"))))
         assertFalse(alpha.matches(bot.copy(canonicalSession = null)))
+        assertFalse(alpha.matches(bot.copy(canonicalSession = BotCanonicalSession("chat-new", null, null, null))))
+        // A bot selected before it had a canonical chat must not follow one created later.
+        assertTrue(beta.matches(BotProfile("beta")))
+        assertFalse(beta.matches(BotProfile("beta", canonicalSession = BotCanonicalSession("chat-new", null, null, null))))
         val wrong = BotChatLookupRow("other", title = "Bot Chat")
         val right = BotChatLookupRow("chat-alpha", resolvedId = "tip", title = "Bot Chat")
         assertNull(dockChat(bot, listOf(wrong)))

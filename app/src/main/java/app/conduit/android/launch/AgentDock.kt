@@ -53,7 +53,7 @@ internal fun DockSelection.target(tap: DockTap, current: DockScope?): DockBot? =
 
 internal fun DockBot.matches(bot: BotProfile): Boolean =
     bot.name == id && !bot.isHiddenByMeta &&
-        (canonicalChat == null || bot.canonicalSessionId == canonicalChat)
+        bot.canonicalSessionId == canonicalChat
 
 /** A process-local projection of the roster and pictures already loaded by Conduit. */
 internal class AgentDockState(private val app: ConduitApp) {
