@@ -94,6 +94,20 @@ internal class DockCache {
         avatars.put(name, bitmap)
     }
 
+    /** Fills missing pictures of the current roster from [read] (the on-disk picture store). */
+    fun hydrate(current: DockScope?, read: (String) -> Bitmap?): Boolean {
+        var changed = false
+        bots(current)?.forEach { bot ->
+            if (bot.hasAvatar && avatars.get(bot.name) == null) {
+                read(bot.name)?.let {
+                    avatars.put(bot.name, it)
+                    changed = true
+                }
+            }
+        }
+        return changed
+    }
+
     fun picture(bot: BotProfile): Bitmap? = avatars.get(bot.name).takeIf { bot.hasAvatar }
 }
 
@@ -127,6 +141,9 @@ internal class AgentDockState(private val app: ConduitApp) {
         changed()
     }
 
+    private fun storedPicture(name: String) =
+        app.botPictureStore.read(name)?.let { decodeDockAvatar(it.bytes) }
+
     /** Locking drops the roster, so a locked widget shows nothing and unlocking reloads it from Bots. */
     @Synchronized fun lockChanged(locked: Boolean) {
         if (locked) cache.clear()
@@ -138,7 +155,10 @@ internal class AgentDockState(private val app: ConduitApp) {
         // A failed or dropped request is not a revocation: keep the last roster. Only a
         // loaded roster, sign-out or account change updates or clears what the widget shows.
         if (bots == null) return
-        if (cache.update(scope(), bots)) changed()
+        val current = scope()
+        // Pictures Bots already keeps on disk are read here: a fresh copy never reaches onDockAvatar.
+        val updated = cache.update(current, bots)
+        if (cache.hydrate(current, ::storedPicture) || updated) changed()
     }
 
     @Synchronized fun avatar(generation: Long, name: String, bytes: ByteArray) {
@@ -147,12 +167,7 @@ internal class AgentDockState(private val app: ConduitApp) {
         val ids = manager.getAppWidgetIds(ComponentName(app, AgentDockWidget::class.java))
         if (ids.isEmpty()) return
         if (!cache.wantsAvatar(scope(), name)) return
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 128) sample *= 2
-        val options = BitmapFactory.Options().apply { inSampleSize = sample }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.let {
+        decodeDockAvatar(bytes)?.let {
             cache.putAvatar(name, it)
             changed()
         }
@@ -261,7 +276,7 @@ class AgentDockWidget : AppWidgetProvider() {
                     tile.setTextColor(R.id.dock_label, text)
                     tile.setTextViewText(R.id.dock_label, label)
                     tile.setContentDescription(R.id.dock_tile, label)
-                    if (showPrivate) state?.picture(bot)?.let { tile.setImageViewBitmap(R.id.dock_avatar, it) }
+                    if (showPrivate) tile.setImageViewBitmap(R.id.dock_avatar, state?.picture(bot) ?: initialsAvatar(bot.displayLabel))
                     tile.setOnClickPendingIntent(R.id.dock_tile, pending(context, DockTap(id, checkNotNull(scoped).token, slot)))
                     row.addView(R.id.dock_row, tile)
                 }
@@ -321,6 +336,36 @@ internal suspend fun resolveDockTap(
     } catch (_: Exception) {
         null
     }
+}
+
+/** Decodes a stored picture at no more than 128px a side, or null when it is not an image. */
+internal fun decodeDockAvatar(bytes: ByteArray): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 128) sample *= 2
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+}
+
+/** Up to two capital letters from the first words of [name]. */
+internal fun dockInitials(name: String): String =
+    name.split(Regex("[\\s_-]+")).filter { it.isNotEmpty() }.take(2)
+        .joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
+
+/** A neutral monogram for an agent without a picture. */
+internal fun initialsAvatar(name: String): Bitmap {
+    val size = 96
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    paint.color = 0xFF6B7280.toInt()
+    canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+    paint.color = android.graphics.Color.WHITE
+    paint.textSize = size * 0.4f
+    paint.isFakeBoldText = true
+    paint.textAlign = android.graphics.Paint.Align.CENTER
+    canvas.drawText(dockInitials(name), size / 2f, size / 2f - (paint.descent() + paint.ascent()) / 2f, paint)
+    return bitmap
 }
 
 /** Names follow only the widget's privacy choice; app lock and biometrics guard chats, not this label. */

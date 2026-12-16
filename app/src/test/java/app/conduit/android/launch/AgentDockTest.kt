@@ -194,4 +194,35 @@ class AgentDockTest {
         assertFalse(alpha.matches(fresh))
         assertNull(dockChat(fresh, listOf(BotChatLookupRow("chat-alpha", title = "Bot Chat"))))
     }
+
+    @Test fun storedPicturesFillTheCacheOnlyForTheCurrentScopeAndMissingPictures() {
+        val cache = DockCache()
+        val plain = BotProfile("beta")
+        cache.update(scope, listOf(alphaBot, plain))
+        val reads = mutableListOf<String>()
+        val read = { name: String -> reads += name; bitmap }
+        assertFalse(cache.hydrate(scope.copy(signIn = "other"), read))
+        assertFalse(cache.hydrate(null, read))
+        assertTrue(reads.isEmpty())
+        assertTrue(cache.hydrate(scope, read))
+        assertEquals(listOf("alpha"), reads) // beta has no picture to read
+        assertNotNull(cache.picture(alphaBot))
+        assertFalse(cache.hydrate(scope, read)) // already shown: no second read
+        assertEquals(1, reads.size)
+        // A picture missing from the store leaves the fallback showing.
+        cache.clear()
+        cache.update(scope, listOf(alphaBot))
+        assertFalse(cache.hydrate(scope) { null })
+        assertNull(cache.picture(alphaBot))
+    }
+
+    @Test fun initialsFallbackIsNeutralAndAlwaysDrawable() {
+        assertEquals("AT", dockInitials("atlas team"))
+        assertEquals("N", dockInitials("nova"))
+        assertEquals("AB", dockInitials("alpha-beta_gamma"))
+        assertEquals("?", dockInitials("  "))
+        val face = initialsAvatar("atlas")
+        assertEquals(96, face.width)
+        assertEquals(96, face.height)
+    }
 }
