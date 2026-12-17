@@ -92,8 +92,9 @@ theme palette, not against every wallpaper.
 
 Private content is off by default and shown only when opted in; taps still
 revalidate against the server and cached data never authorizes anything;
-account and profile isolation, app lock and biometric chat protection are
-untouched; no signing change.
+account and profile isolation are untouched. At the owner's request the saved sign-in
+connects at launch without waiting for the unlock, so the dock is ready after a restart;
+the unlock screen still guards opening the app and its chats. No signing change.
 
 ## Visual evidence
 

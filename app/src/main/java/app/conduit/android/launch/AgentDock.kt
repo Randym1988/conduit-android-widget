@@ -128,7 +128,6 @@ internal class AgentDockState(private val app: ConduitApp) {
     @Synchronized fun scope(): DockScope? {
         if (currentGeneration != app.connection.dockGeneration.get()) return null
         val credentials = app.connection.activeDockCredentials() ?: return null
-        if (app.appLock.locked.value || app.appLock.needsUnlock(credentials)) return null
         val dashboard = app.dashboardRegistry.find(credentials.baseUrl)?.id ?: return null
         val signIn = prefs.getString("id", null) ?: return null
         return DockScope(dashboard, signIn, credentials.profile)
@@ -141,7 +140,6 @@ internal class AgentDockState(private val app: ConduitApp) {
         return when {
             currentGeneration != generation -> "session generation $currentGeneration, expected $generation"
             credentials == null -> "no active sign-in"
-            app.appLock.locked.value || app.appLock.needsUnlock(credentials) -> "app lock needs unlocking"
             app.dashboardRegistry.find(credentials.baseUrl) == null -> "dashboard missing from the remembered list"
             !prefs.contains("id") -> "no sign-in id"
             cache.bots(scope()) == null -> "signed in, but no roster received yet"
@@ -161,10 +159,15 @@ internal class AgentDockState(private val app: ConduitApp) {
     private fun storedPicture(name: String) =
         app.botPictureStore.read(name)?.let { decodeDockAvatar(it.bytes) }
 
-    /** Locking drops the roster, so a locked widget shows nothing and unlocking reloads it from Bots. */
-    @Synchronized fun lockChanged(locked: Boolean) {
-        if (locked) cache.clear()
-        changed()
+    /** The unlock screen guards opening Conduit, not the dock, so the lock does not touch the roster. */
+    @Synchronized fun lockChanged(locked: Boolean) = changed()
+
+    /** A dock is on the home screen and this session has no roster yet: Conduit loads it once, as Bots does. */
+    @Synchronized fun needsRoster(): Boolean {
+        val current = scope() ?: return false
+        if (cache.bots(current) != null) return false
+        val ids = AppWidgetManager.getInstance(app).getAppWidgetIds(ComponentName(app, AgentDockWidget::class.java))
+        return ids.isNotEmpty()
     }
 
     @Synchronized fun roster(generation: Long, bots: List<BotProfile>?) {

@@ -30,7 +30,7 @@ the configuration explains home screen visibility. A failed or dropped roster
 request no longer clears the in-memory roster, so tiles survive ordinary
 disconnection; sign-out, account change and app lock still clear it, and taps
 revalidate against the server; the cache can only agree with the fresh roster.
-Locking the app clears it, so unlocking needs Bots opened again. A header with a
+The app lock does not clear it: the saved sign-in connects at launch (the unlock screen still guards opening the app), and Conduit loads the roster once when a dock is on the home screen and none has been loaded. A header with a
 48dp settings shortcut and two tile sizes scale to the widget (minimum height
 112dp). After process death, open Bots to reload the roster.
 Not yet device tested.

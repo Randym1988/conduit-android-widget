@@ -104,6 +104,9 @@ with biometrics or your device credential. One unlock per launch covers
 every saved dashboard and holds while the app keeps running, even after a
 long spell in the background; the next cold launch asks again. The lock
 screen also offers Sign Out, which ends the saved sign-in it was guarding.
+The lock screen guards opening the app and its chats. The saved sign-in connects at launch
+without waiting for it, so the Agent Dock is ready after a restart; taps still open the lock
+screen and revalidate with the server.
 
 ## Entry surfaces: deep links, share sheet, shortcuts, widget, QR
 
@@ -182,7 +185,7 @@ Where a launcher cannot reconfigure, remove the widget and add it again.
 
 **Agent Dock** is a separate picker entry. Open Bots in Conduit to load the
 roster **before** adding or reconfiguring a dock (the picker lists only
-loaded agents, and Save needs a signed-in, unlocked account), then select and order up to six agents in the widget settings.
+loaded agents, and Save needs a signed-in account; once connected, Conduit loads the roster itself for a dock on the home screen), then select and order up to six agents in the widget settings.
 Its layout is **Automatic** or one of **Horizontal** (one row), **Grid** (up to
 two rows) and **List** (picture, name, chat icon), chosen from the widget's real
 size. Picture size (automatic, small, medium, large), header and names can be

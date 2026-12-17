@@ -48,7 +48,7 @@ build and tooling, and [`relay/README.md`](../relay/README.md) for the push rela
   (`LocationController`, `HealthController`), and the updater (`AppUpdateController`).
 - **`MainActivity`** (`singleTop` in `AndroidManifest.xml`) is the single-activity Compose host. It calls `enableEdgeToEdge()`, then
   `setContent { ConduitTheme { … } }`: while `AppLock.locked` is set it shows the biometric **`LockScreen`** (`ui/LockScreen.kt`,
-  prompt via `ui/BiometricAuth.kt`; unlock resumes the saved sign-in, sign-out clears it), otherwise it hosts **`AppNav`**
+  prompt via `ui/BiometricAuth.kt`; the saved sign-in connects at launch without waiting for the unlock, sign-out clears it), otherwise it hosts **`AppNav`**
   (`ui/AppNav.kt`) plus `UpdateInstallPermissionDialog`. Intents go through `handleIntent` (on create and `onNewIntent`): deep
   links (`conduit://connect…` via `ui/ConnectLink.kt`, `conduit://widget/v1/…`, `conduit://new`, `conduit://session/<id>?profile=…`,
   `conduit://bot/<profile>`, with parsers and buses in `launch/`), share-sheet intents (`launch/ShareIntentReader.kt` copies the files into a
