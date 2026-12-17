@@ -39,6 +39,7 @@ import app.conduit.android.launch.CallBotBus
 import app.conduit.android.launch.CallBotLaunchResult
 import app.conduit.android.launch.CallBotPlan
 import app.conduit.android.launch.CallBotPrepareResult
+import app.conduit.android.launch.resolveDockTap
 import app.conduit.android.launch.ConduitBotLink
 import app.conduit.android.launch.ConduitSessionLink
 import app.conduit.android.launch.SessionLinkBus
@@ -402,6 +403,23 @@ fun AppNav(
 
     // A conduit://bot/<profile> link (matching iOS `ConduitAppLink.bot(profile:)`):
     // resolves the bot's canonical Bot Chat and opens it once signed in.
+    val dockTap by app.agentDock.taps.collectAsStateWithLifecycle()
+    val appLocked by app.appLock.locked.collectAsStateWithLifecycle()
+    LaunchedEffect(dockTap, currentRoute?.destination?.route, appLocked) {
+        val tap = dockTap ?: return@LaunchedEffect
+        // A cold-launch tap waits behind the lock screen and sign-in, like a bot link.
+        if (appLocked || currentRoute?.destination?.route.let { it == null || it == ROUTE_SIGNIN }) return@LaunchedEffect
+        val entry = nav.currentBackStackEntry ?: return@LaunchedEffect
+        val route = resolveDockTap(app, connection, tap)
+        if (app.agentDock.taps.value != tap) return@LaunchedEffect
+        if (route != null && nav.currentBackStackEntry?.id == entry.id) {
+            nav.navigate(route) { launchSingleTop = true }
+        } else {
+            android.widget.Toast.makeText(app, tr("Selected agent is unavailable"), android.widget.Toast.LENGTH_SHORT).show()
+        }
+        app.agentDock.taps.compareAndSet(tap, null)
+    }
+
     val botLink by BotLinkBus.pending.collectAsStateWithLifecycle()
     LaunchedEffect(botLink, currentRoute?.destination?.route) {
         val link = botLink ?: return@LaunchedEffect
@@ -509,6 +527,7 @@ fun AppNav(
                     ConnectLinkBus.consume()
                 }
             }
+            val signInContext = LocalContext.current
             SignInScreen(
                 viewModel = vm,
                 onSignedIn = {
@@ -517,6 +536,16 @@ fun AppNav(
                     // session (a cancelled-or-completed Add Dashboard, #149).
                     app.chatShortcuts.refresh()
                     nav.navigate(ROUTE_SESSIONS) { popUpTo(0); launchSingleTop = true }
+                    // A fresh sign-in with biometrics on asks once; cancelling leaves the dock locked.
+                    if (app.appLock.needsUnlock(connection.savedCredentials())) {
+                        val activity = signInContext.findFragmentActivity()
+                        if (activity != null) navScope.launch {
+                            if (BiometricAuth.authenticate(activity, tr("Unlock Conduit"))) {
+                                app.appLock.unlocked()
+                                app.agentDock.changed()
+                            }
+                        }
+                    }
                 },
                 onCancelToExistingSession = if (canReturnToExistingSession) {
                     {
@@ -556,7 +585,10 @@ fun AppNav(
                                 )
                             },
                             onChatListChanged = { rows, pinnedIds -> app.chatShortcuts.updateSessions(rows, pinnedIds) },
-                            onBiometricLockChanged = { app.chatShortcuts.refresh() },
+                            onBiometricLockChanged = {
+                                app.chatShortcuts.refresh()
+                                app.agentDock.changed()
+                            },
                             mutesApi = ChatMutesApi(
                                 request = { method, path, body ->
                                     val profile = connection.savedCredentials()?.profile ?: "default"

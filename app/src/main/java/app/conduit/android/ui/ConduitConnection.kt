@@ -91,6 +91,9 @@ interface ConduitConnection {
     /** Settings > Connection > Cloudflare Access: saves the token without reconnecting (blank id clears it). */
     fun updateCloudflareAccess(clientId: String, clientSecret: String) {}
 
+    /** Applies the Use biometrics setting to the open connection at once. */
+    fun updateRequireBiometric(on: Boolean) {}
+
     /** Settings > Connection > Cloudflare Access > Clear. */
     fun clearCloudflareAccess() {}
 
@@ -467,6 +470,7 @@ class ConnectionAdapter(val inner: Connection) : ConduitConnection {
     override suspend fun switchProfile(c: Credentials) = inner.switchProfile(c)
     override fun signOut() = inner.signOut()
     override fun savedCredentials(): Credentials? = inner.savedCredentials()
+    override fun updateRequireBiometric(on: Boolean) = inner.updateRequireBiometric(on)
     override fun updateCloudflareAccess(clientId: String, clientSecret: String) =
         inner.updateCloudflareAccess(clientId, clientSecret)
     override fun clearCloudflareAccess() = inner.clearCloudflareAccess()

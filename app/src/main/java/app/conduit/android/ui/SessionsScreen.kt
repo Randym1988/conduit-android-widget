@@ -712,6 +712,7 @@ fun SessionsScreen(
                 }
                 openInfoPage == "connection" -> {
                     BackHandler { openInfoPage = null }
+                    val unlockScope = rememberCoroutineScope()
                     ConnectionSettingsScreen(
                         server = dashboardUrl,
                         socketState = socketState,
@@ -719,7 +720,21 @@ fun SessionsScreen(
                         onSignOut = { openInfoPage = null; onSignOut() },
                         onBack = { openInfoPage = null },
                         useBiometrics = if (BiometricAuth.isAvailable(botContext)) biometricOn else null,
-                        onUseBiometrics = { biometricOn = it; viewModel.setRequireBiometric(it) },
+                        onUseBiometrics = { on ->
+                            biometricOn = on
+                            viewModel.setRequireBiometric(on)
+                            // Turning it on mid-session asks once; cancelling leaves the dock locked.
+                            val app = appInstance
+                            if (on && app != null && app.appLock.needsUnlock(connection.savedCredentials())) {
+                                val activity = botContext.findFragmentActivity()
+                                if (activity != null) unlockScope.launch {
+                                    if (BiometricAuth.authenticate(activity, tr("Unlock Conduit"))) {
+                                        app.appLock.unlocked()
+                                        app.agentDock.changed()
+                                    }
+                                }
+                            }
+                        },
                         cfClientId = connection.savedCredentials()?.cfClientId.orEmpty(),
                         cfHasSecret = connection.savedCredentials()?.cfClientSecret.orEmpty().isNotEmpty(),
                         onSaveCloudflareAccess = { id, secret -> viewModel.setCloudflareAccess(id, secret) },

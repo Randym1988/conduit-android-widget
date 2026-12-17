@@ -346,6 +346,7 @@ class Connection(
      *   [AuthError.Network], [AuthError.Server]) on failure.
      */
     suspend fun signIn(c: Credentials) {
+        val previous = credentials ?: store.load()
         log("signIn")
         val sameDashboard = credentials != null &&
             credentials?.baseUrl == c.baseUrl &&
@@ -381,8 +382,10 @@ class Connection(
         val previousDashboard = credentials?.baseUrl?.trim()?.trimEnd('/')?.lowercase()
         val previousProfile = credentials?.profile
         val nextDashboard = c.baseUrl.trim().trimEnd('/').lowercase()
+        dockGeneration.incrementAndGet()
         credentials = c
         store.save(c)
+        onDockSessionChanged?.invoke(!sameDockAccount(previous, c))
         reconnectAttempts = 0
         val connectedGen = socket.openedGeneration
         synchronized(reconnectLock) {
@@ -427,9 +430,11 @@ class Connection(
             log("switchProfile (keep socket)")
             val previousProfile = credentials?.profile
             applyCloudflareAccess(c)
+            dockGeneration.incrementAndGet()
             socket.profile = c.profile
             credentials = c
             store.save(c)
+            onDockSessionChanged?.invoke(false)
             _lastError.value = null
             if (previousProfile != c.profile) {
                 onProfileChanged?.invoke(c.profile)
@@ -457,9 +462,11 @@ class Connection(
         val previousDashboard = credentials?.baseUrl?.trim()?.trimEnd('/')?.lowercase()
         val nextDashboard = c.baseUrl.trim().trimEnd('/').lowercase()
         signedIn = true
+        dockGeneration.incrementAndGet()
         credentials = c
         applyCloudflareAccess(c)
         store.save(c)
+        onDockSessionChanged?.invoke(false)
         reconnectAttempts = 0
         synchronized(reconnectLock) {
             retryNowGen = -1
@@ -474,6 +481,7 @@ class Connection(
     /** Stop reconnecting, close the socket, end the saved sign-in (its address and username stay). */
     fun signOut() {
         log("signOut")
+        dockGeneration.incrementAndGet()
         manualClose = true
         signedIn = false
         credentials = null
@@ -497,6 +505,7 @@ class Connection(
         _lastError.value = null
         endQuietReturn()
         publishStatus()
+        onDockSessionChanged?.invoke(true)
         onSignedOut?.invoke()
     }
 
@@ -600,6 +609,11 @@ class Connection(
 
     /** Saved credentials, if any. */
     fun savedCredentials(): Credentials? = store.load()
+
+    /** The open connection keeps its own copy of the credentials; Use biometrics must reach it at once. */
+    fun updateRequireBiometric(on: Boolean) {
+        credentials = credentials?.copy(requireBiometric = on)
+    }
 
     /**
      * Settings > Connection > Cloudflare Access: saves [clientId] and
@@ -809,10 +823,38 @@ class Connection(
      * `profiles.list` read as the bot roster. Gateway-wide, so it is sent
      * unscoped. Null when the answer isn't a profiles envelope.
      */
-    suspend fun botRoster(): BotRosterSnapshot? =
-        BotRosterParse.roster(socket.call(METHOD_PROFILES_LIST, scoped = false))?.also { snapshot ->
-            onBotRosterLoaded?.invoke(snapshot)
+    internal val dockGeneration = java.util.concurrent.atomic.AtomicLong()
+    private val dockRosterRequest = java.util.concurrent.atomic.AtomicLong()
+    var onDockAvatar: ((Long, String, ByteArray) -> Unit)? = null
+    var onDockSessionChanged: ((Boolean) -> Unit)? = null
+    var onDockRoster: ((Long, List<app.conduit.android.proto.BotProfile>?) -> Unit)? = null
+
+    /** Auth ended without a sign-out: the dock must stop showing agents now. */
+    private fun dockAuthLost() {
+        dockGeneration.incrementAndGet()
+        onDockSessionChanged?.invoke(false)
+    }
+
+    internal fun activeDockCredentials(): Credentials? =
+        credentials.takeIf { signedIn && !manualClose && !connectingInSignIn.get() }
+
+    suspend fun botRoster(): BotRosterSnapshot? {
+        val request = dockRosterRequest.incrementAndGet()
+        val owner = activeDockCredentials()
+        val generation = socket.openedGeneration
+        val dockSession = dockGeneration.get()
+        fun current() = owner != null && activeDockCredentials() == owner &&
+            socket.openedGeneration == generation && dockGeneration.get() == dockSession && dockRosterRequest.get() == request
+        val snapshot = try {
+            BotRosterParse.roster(socket.call(METHOD_PROFILES_LIST, scoped = false))
+        } catch (e: Exception) {
+            if (e !is CancellationException && current()) onDockRoster?.invoke(dockSession, null)
+            throw e
         }
+        if (current()) onDockRoster?.invoke(dockSession, snapshot?.bots)
+        snapshot?.let { onBotRosterLoaded?.invoke(it) }
+        return snapshot
+    }
 
     /**
      * The bot's canonical-chat registry lookup: the profile's session titled
@@ -2569,8 +2611,13 @@ class Connection(
     )
 
     /** `profiles.get_asset` for a bot's picture; null when it has none. */
-    suspend fun botAvatar(name: String): ByteArray? = botProfilesApi().avatar(name)?.also { bytes ->
-        onBotAvatarLoaded?.invoke(name, bytes)
+    suspend fun botAvatar(name: String): ByteArray? {
+        val owner = activeDockCredentials()
+        val dockSession = dockGeneration.get()
+        return botProfilesApi().avatar(name)?.also { bytes ->
+            if (owner != null && activeDockCredentials() == owner) onBotAvatarLoaded?.invoke(name, bytes)
+            if (owner != null && activeDockCredentials() == owner) onDockAvatar?.invoke(dockSession, name, bytes)
+        }
     }
 
     /** Create, edit, duplicate, pin, hide and delete bots; reasoning is written to the bot's own config. */
@@ -2847,12 +2894,14 @@ class Connection(
                 log("reconnect bad credentials")
                 signedIn = false
                 _lastError.value = AuthError.BadCredentials
+                dockAuthLost()
                 publishStatus()
                 return
             } catch (e: AuthError.NotHermes) {
                 log("reconnect not a hermes dashboard")
                 signedIn = false
                 _lastError.value = AuthError.BadCredentials
+                dockAuthLost()
                 publishStatus()
                 return
             } catch (e: AuthError.SessionExpired) {
@@ -2861,6 +2910,7 @@ class Connection(
                 log("reconnect session expired")
                 signedIn = false
                 _lastError.value = AuthError.SessionExpired
+                dockAuthLost()
                 publishStatus()
                 return
             } catch (e: AuthError) {
@@ -3183,3 +3233,10 @@ internal fun isSubmissionIdRefusal(error: RpcError): Boolean =
     error.code == 4000 &&
         error.message.contains(SUBMISSION_ID, ignoreCase = true) &&
         error.message.contains("Extra inputs are not permitted", ignoreCase = true)
+
+/** Same dashboard and sign-in kind (and user, for passwords): re-authenticating or rotating tokens keeps the dock. */
+internal fun sameDockAccount(a: Credentials?, b: Credentials): Boolean {
+    if (a == null || a.baseUrl != b.baseUrl) return false
+    val m = b.mode
+    return if (m is AuthMode.Password) (a.mode as? AuthMode.Password)?.user == m.user else a.mode?.let { it::class } == m?.let { it::class }
+}

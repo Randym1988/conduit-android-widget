@@ -222,11 +222,23 @@ new chat through the same `newChat` link. Each placed widget has its own
 settings, shown when it is added and, on launchers that support reconfiguring
 (Android 9 and later), from the launcher's widget menu: **Follow app**
 (default), **Light** or **Dark** colours, and **Show private content** (off by
-default; no widget shows private content yet). Backing out of the first setup
-removes the new widget. Where a launcher cannot reconfigure, remove the widget
-and add it again. Current limits: the widget shows
-no workspace or profile labels, no resume-last-chat title, and no chats
-list; there are no Bots, Pulse, Usage, or Conduit-chan widgets.
+default). Backing out of the first setup removes the new widget. Where a
+launcher cannot reconfigure, remove the widget and add it again.
+
+**Agent Dock** is a separate picker entry. Open Bots in Conduit first so the
+roster is loaded, then select and order up to six agents in the widget
+settings (Save needs a signed-in, unlocked account). Tiles scale with the
+widget. By default the dock shows generic labels; **Show private content**
+puts agent names and pictures on the home screen for anyone who can see the
+phone. The roster is kept in memory only and is cleared on sign-out, account
+change, and app lock, and it is never used as authorization: tapping a tile
+opens that agent's existing Bot Chat after the server confirms access, and
+App Lock still guards opening it. If the chat is unavailable, open it first
+from Bots in Conduit. Restored docks need their agents selected again.
+
+Current limits: the widget shows no workspace or profile labels, no
+resume-last-chat title, and no chats list; there are no Pulse, Usage, or
+Conduit-chan widgets.
 
 Log to Hermes is available to Android automations through the sealed inbox
 broadcast below.
