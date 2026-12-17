@@ -152,7 +152,7 @@ private const val DOCK_UNKNOWN_WIDTH_DP = 180
 private const val DOCK_UNKNOWN_HEIGHT_DP = 72
 private const val GRID_MIN_CELL_DP = 68
 private const val GRID_MIN_ROW_DP = 56
-private const val LIST_MIN_ROW_DP = 44
+private const val LIST_MIN_ROW_DP = 40
 
 internal data class DockMetrics(
     val columns: Int,
