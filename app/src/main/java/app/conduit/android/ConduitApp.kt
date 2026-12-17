@@ -650,8 +650,11 @@ class ConduitApp : Application() {
         // marks signed in + starts reconnect; offline at launch still retries.
         // A sign-in that asks for biometrics waits for the unlock first
         // (iOS asks Face ID before it connects); MainActivity resumes it.
+        // The unlock screen still guards opening the app and its chats, but the connection
+        // (and so the Agent Dock) does not wait for it.
         val saved = credentialStore.load()
-        if (saved != null && !appLock.lockIfNeeded(saved)) {
+        if (saved != null) {
+            appLock.lockIfNeeded(saved)
             connection.resumeSaved(saved)
         } else if (saved == null && credentialStore.rememberedDashboard() == null) {
             // Issue #149: an install trapped by the old Add Dashboard, which
@@ -665,11 +668,8 @@ class ConduitApp : Application() {
             // restore is only persisted here: the unlock resumes it from
             // the store, exactly like a directly saved sign-in.
             dashboardRegistry.restoreAbandonedAdd()?.let { restored ->
-                if (appLock.lockIfNeeded(restored)) {
-                    credentialStore.save(restored)
-                } else {
-                    connection.resumeSaved(restored)
-                }
+                appLock.lockIfNeeded(restored)
+                connection.resumeSaved(restored)
             }
         }
 
@@ -711,7 +711,20 @@ class ConduitApp : Application() {
             connection.status.collect { status ->
                 if (wasConnected && !status.connected && status.recovering && directPushWatcher.isRunning) directPushWatcher.wake()
                 if (wasConnected != status.connected) {
-                    if (!status.connected) agentDock.roster(connection.dockGeneration.get(), null) else agentDock.changed()
+                    if (!status.connected) {
+                        agentDock.roster(connection.dockGeneration.get(), null)
+                    } else {
+                        agentDock.changed()
+                        // A fresh process has no roster until Bots opens; a dock on the home screen should not wait for that.
+                        if (agentDock.needsRoster()) {
+                            try {
+                                connection.botRoster()
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                            }
+                        }
+                    }
                 }
                 wasConnected = status.connected
             }

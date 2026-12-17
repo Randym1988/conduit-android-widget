@@ -30,7 +30,7 @@ the configuration explains home screen visibility. A failed or dropped roster
 request no longer clears the in-memory roster, so tiles survive ordinary
 disconnection; sign-out, account change and app lock still clear it, and taps
 revalidate against the server; the cache can only agree with the fresh roster.
-Locking the app clears it, so unlocking needs Bots opened again. A header with a
+The app lock does not clear it: the saved sign-in connects at launch (the unlock screen still guards opening the app), and Conduit loads the roster once when a dock is on the home screen and none has been loaded. A header with a
 48dp settings shortcut and two tile sizes scale to the widget (minimum height
 112dp). After process death, open Bots to reload the roster.
 Not yet device tested.
@@ -44,6 +44,25 @@ cleared on sign-out and account change. A generation counter bumped by `clear()`
 makes in-flight fetches and refreshes discard their write, returned picture and
 callback if the store was cleared meanwhile. After process death the roster is not
 persisted; open Conduit or Bots once and tiles return with their stored pictures.
+
+## Visual redesign (design contract v1.0)
+
+Device acceptance of the first Agent Dock look failed (tiny pictures in grey
+slabs). The dock and the launcher widget now share one appearance system with
+four themes (JARVIS HUD, Retro terminal, AMOLED, Material You), responsive
+Horizontal, Grid and List layouts, large masked pictures, per-widget
+customization and a live configuration preview built from the same RemoteViews.
+See [DESIGN.md](DESIGN.md). Settings store version 2 migrates version 1 values
+as Material You. The old tile grid arithmetic (`dockGrid`) is replaced by
+`planDock`, and its test by the plan tests in `WidgetStyleTest`.
+Unit tests, lint and the simulated gallery run in CI; **device acceptance is
+still open**: all four themes on a real launcher at compact and expanded sizes,
+resize, reconfigure, dynamic colour on Android 12+, API 26 fallback palette,
+TalkBack, large font and the preview's likeness to the home screen.
+Follow-ups after the first device test: the dock's roster is no longer lost to the app lock
+(a fresh sign-in counts as unlocked for the launch; Use biometrics applies at once), new docks
+are placed three cells tall so the header shows, names are capped at 130% font scale, and a
+locked dock shows a lock glyph.
 
 ## Device checks
 

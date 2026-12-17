@@ -52,8 +52,8 @@ class MainActivity : FragmentActivity() {
 
         val app = application as ConduitApp
 
-        // resume-saved happens once in ConduitApp.onCreate (after the unlock
-        // when the saved sign-in asks for one); here only choose start route
+        // resume-saved happens once in ConduitApp.onCreate, without waiting for the
+        // unlock; here only choose start route
         setContent {
             ConduitTheme {
                 val locked by app.appLock.locked.collectAsState()
@@ -87,7 +87,8 @@ class MainActivity : FragmentActivity() {
             }
             if (ok) {
                 app.appLock.unlocked()
-                app.credentialStore.load()?.let { app.connection.resumeSaved(it) }
+                // Already connected since launch; only a sign-in that was not resumed starts here.
+                if (app.connection.activeDockCredentials() == null) app.credentialStore.load()?.let { app.connection.resumeSaved(it) }
             }
         }
     }

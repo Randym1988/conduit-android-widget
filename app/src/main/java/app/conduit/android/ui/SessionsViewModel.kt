@@ -678,6 +678,7 @@ class SessionsViewModel(
         val current = connection.savedCredentials() ?: credentialStore.load() ?: return
         if (current.requireBiometric != on) {
             credentialStore.save(current.copy(requireBiometric = on))
+            connection.updateRequireBiometric(on)
             onAppLockPreferenceChanged()
         }
     }
