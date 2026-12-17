@@ -187,6 +187,9 @@ class WidgetAppearanceTest {
                 assertTrue("$theme $height", view.findViewById<View>(id).hasOnClickListeners())
             }
             assertEquals(height >= 110, view.findViewById<View>(R.id.widget_title) != null)
+            for (id in listOf(R.id.widget_open, R.id.widget_new_chat, R.id.widget_talk)) {
+                assertFalse("$theme $height", view.findViewById<View>(id).contentDescription.isNullOrBlank())
+            }
         }
         // Only the terminal sets its actions in monospace.
         fun talk(theme: WidgetTheme) =

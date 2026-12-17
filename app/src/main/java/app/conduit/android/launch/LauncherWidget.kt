@@ -73,6 +73,9 @@ class LauncherWidget : AppWidgetProvider() {
             val actionSize = (if (plan.expanded) 14f else 13f) - if (mono) 2f else 0f
             views.setThemedText(R.id.widget_new_chat_text, mono, settings.theme.action(tr("New Chat")), voice, actionSize)
             views.setThemedText(R.id.widget_talk_text, mono, settings.theme.action(tr("Talk")), voice, actionSize)
+            // The visible text is hidden from accessibility, so the tap targets carry the spoken labels.
+            views.setContentDescription(R.id.widget_new_chat, tr("New Chat"))
+            views.setContentDescription(R.id.widget_talk, tr("Talk"))
             if (interactive) {
                 views.setOnClickPendingIntent(R.id.widget_open, tap(context, WidgetLaunchLink.OPEN, 1))
                 views.setOnClickPendingIntent(R.id.widget_new_chat, tap(context, WidgetLaunchLink.NEW_CHAT, 2))

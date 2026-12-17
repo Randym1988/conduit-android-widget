@@ -60,7 +60,7 @@ migrate as Material You with their appearance and privacy kept.
 RemoteViews only. A bounded panel bitmap sits behind the content and each
 picture is a framed bitmap, drawn at no more than 720 px (panel) and 320 px
 (tile) and sized in dp through the bitmap density. Text and taps stay real
-views, with sans and monospace twins so a theme can pick a font. No new
+views; the terminal's monospace font is a `TypefaceSpan` on the same TextView. No new
 dependency, service, polling or request.
 
 ## Configuration preview
@@ -70,6 +70,14 @@ dependency, service, polling or request.
 size, on a stand-in wallpaper. Preview and widget share every calculation. It
 is labelled a simulation because launchers may crop or round widgets. Save
 commits; back out keeps the previous settings.
+
+## Defaults
+
+A widget added after the redesign starts with the JARVIS look; its preview and
+first Save use it. A widget saved earlier keeps Material You, so nothing
+changes under existing placements until the owner picks a theme. Background
+opacity can go down to 30%, so text contrast of 4.5:1 is guaranteed against the
+theme palette, not against every wallpaper.
 
 ## Security and privacy (unchanged)
 
