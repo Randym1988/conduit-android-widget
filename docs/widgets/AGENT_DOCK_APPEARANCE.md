@@ -45,3 +45,12 @@ Restore clears that choice and the agents but keeps the style.
 
 CI uploads `agent-dock-renders` (Robolectric native graphics; generated gradient portraits, not
 agent pictures, and **not launcher screenshots**). Copies are in [previews/](previews/).
+
+### Gallery (Robolectric renders, not launcher screenshots)
+
+| Theme | Compact dock (250×74 dp) | Expanded grid (250×180 dp) | Expanded list (250×180 dp) |
+| --- | --- | --- | --- |
+| JARVIS HUD | ![](previews/jarvis-compact.png) | ![](previews/jarvis-expanded-grid.png) | ![](previews/jarvis-expanded-list.png) |
+| Terminal | ![](previews/terminal-compact.png) | ![](previews/terminal-expanded-grid.png) | ![](previews/terminal-expanded-list.png) |
+| AMOLED | ![](previews/amoled-compact.png) | ![](previews/amoled-expanded-grid.png) | ![](previews/amoled-expanded-list.png) |
+| Material You | ![](previews/material-compact.png) | ![](previews/material-expanded-grid.png) | ![](previews/material-expanded-list.png) |
