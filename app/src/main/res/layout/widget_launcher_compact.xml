@@ -36,11 +36,6 @@
                 android:id="@+id/widget_new_chat_text"
                 style="@style/WidgetLauncherActionText" />
 
-            <TextView
-                android:id="@+id/widget_new_chat_mono"
-                style="@style/WidgetLauncherActionText"
-                android:fontFamily="monospace"
-                android:visibility="gone" />
         </FrameLayout>
 
         <FrameLayout
@@ -52,11 +47,6 @@
                 android:id="@+id/widget_talk_text"
                 style="@style/WidgetLauncherActionText" />
 
-            <TextView
-                android:id="@+id/widget_talk_mono"
-                style="@style/WidgetLauncherActionText"
-                android:fontFamily="monospace"
-                android:visibility="gone" />
         </FrameLayout>
     </LinearLayout>
 </FrameLayout>

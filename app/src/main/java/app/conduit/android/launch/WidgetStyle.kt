@@ -6,6 +6,9 @@ import android.content.res.Configuration
 import android.graphics.RectF
 import android.os.Build
 import android.os.Bundle
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.TypefaceSpan
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -96,8 +99,7 @@ internal const val MIN_OPACITY = 30
 internal const val WIDGET_PADDING_DP = 10
 internal const val DOCK_HEADER_DP = 48
 private const val MIN_TILE_DP = 56
-private const val LABEL_DP = 18
-private const val MIN_TEXT_CONTRAST = 4.5
+internal const val LABEL_DP = 18
 private const val MIN_ACCENT_CONTRAST = 3.0
 private const val UNKNOWN_WIDTH_DP = 180
 private const val UNKNOWN_HEIGHT_DP = 110
@@ -164,14 +166,6 @@ private fun materialPalette(context: Context, dark: Boolean): WidgetPalette {
         ColorUtils.blendARGB(text, background, 0.35f), ColorUtils.blendARGB(background, text, 0.25f))
 }
 
-internal enum class SizeClass(val maxAvatarDp: Int) { COMPACT(56), STANDARD(88), EXPANDED(120) }
-
-internal fun sizeClass(heightDp: Int) = when {
-    heightDp < 140 -> SizeClass.COMPACT
-    heightDp < 220 -> SizeClass.STANDARD
-    else -> SizeClass.EXPANDED
-}
-
 /** What the dock draws at a given size: layout, grid, header and picture size. All in dp. */
 internal data class DockPlan(
     val layout: WidgetLayout,
@@ -216,16 +210,15 @@ internal fun planDock(settings: WidgetSettings, widthDp: Int, heightDp: Int, cou
         }
         else -> minOf(agents, fitColumns) to 1
     }
-    val cellW = areaW / columns.toFloat()
-    val cellH = areaH / rows.toFloat()
+    val cell = DockPlan(layout, columns, rows, 0, header, settings.showNames, 0, w, h)
     val label = if (settings.showNames && layout != WidgetLayout.LIST) LABEL_DP else 0
-    val fit = if (layout == WidgetLayout.LIST) minOf(cellH - 8, cellW * 0.4f) else minOf(cellW - 8, cellH - label - 6)
+    val fit = if (layout == WidgetLayout.LIST) minOf(cell.cellH - 8, cell.cellW * 0.4f) else minOf(cell.cellW - 8, cell.cellH - label - 6)
     val capped = fit.coerceIn(28f, 120f)
     val avatar = when (settings.avatarSize) {
         AvatarSize.SMALL -> capped * 0.6f
         AvatarSize.MEDIUM -> capped * 0.8f
         AvatarSize.LARGE -> capped
-        AvatarSize.AUTO -> minOf(capped, sizeClass(h).maxAvatarDp.toFloat())
+        AvatarSize.AUTO -> minOf(capped, if (h < 140) 56f else if (h < 220) 88f else 120f) // compact, standard, expanded
     }
     return DockPlan(layout, columns, rows, minOf(agents, columns * rows), header, settings.showNames,
         avatar.toInt().coerceAtLeast(24), w, h)
@@ -255,7 +248,7 @@ private const val COMPACT_GAP_DP = 6f
 
 internal fun planLauncher(widthDp: Int, heightDp: Int): LauncherPlan {
     val w = widthDp.takeIf { it > 0 } ?: UNKNOWN_WIDTH_DP
-    return if (heightDp >= 110) LauncherPlan(true, (heightDp - 12 - 48 - 4).coerceIn(32, 64), WIDGET_PADDING_DP, 6, w, heightDp)
+    return if (heightDp >= 110) LauncherPlan(true, (heightDp - 2 * 6 - ACTION_DP.toInt() - 4).coerceIn(32, 64), WIDGET_PADDING_DP, 6, w, heightDp)
     else LauncherPlan(false, 48, 4, 4, w, heightDp.coerceAtLeast(56))
 }
 
@@ -272,12 +265,10 @@ internal fun WidgetTheme.action(text: String) = when (this) {
     else -> text
 }
 
-/** Sets [text] on whichever of a sans and monospace twin the theme uses, and hides the other. */
-internal fun RemoteViews.setThemedText(sans: Int, mono: Int, useMono: Boolean, text: CharSequence, color: Int, sizeSp: Float, visibility: Int = View.VISIBLE) {
-    setViewVisibility(sans, if (useMono) View.GONE else visibility)
-    setViewVisibility(mono, if (useMono) visibility else View.GONE)
-    val id = if (useMono) mono else sans
-    setTextViewText(id, text)
+/** Sets [text] in the theme's voice; a span carries the monospace font across RemoteViews. */
+internal fun RemoteViews.setThemedText(id: Int, mono: Boolean, text: CharSequence, color: Int, sizeSp: Float, visibility: Int = View.VISIBLE) {
+    setViewVisibility(id, visibility)
+    setTextViewText(id, if (!mono) text else SpannableString(text).apply { setSpan(TypefaceSpan("monospace"), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) })
     setTextColor(id, color)
     setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, sizeSp)
 }

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Expanded launcher widget: themed panel, the mark and title, then New Chat / Talk.
-     Buttons carry a sans and a monospace label so a theme can pick its font. -->
+<!-- Expanded launcher widget: themed panel, the mark and title, then New Chat / Talk. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -47,18 +46,6 @@
                 android:maxLines="1"
                 android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/widget_title_mono"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:fontFamily="monospace"
-                android:importantForAccessibility="no"
-                android:maxLines="1"
-                android:textStyle="bold"
-                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout
@@ -74,11 +61,6 @@
                     android:id="@+id/widget_new_chat_text"
                     style="@style/WidgetLauncherActionText" />
 
-                <TextView
-                    android:id="@+id/widget_new_chat_mono"
-                    style="@style/WidgetLauncherActionText"
-                    android:fontFamily="monospace"
-                    android:visibility="gone" />
             </FrameLayout>
 
             <FrameLayout
@@ -90,11 +72,6 @@
                     android:id="@+id/widget_talk_text"
                     style="@style/WidgetLauncherActionText" />
 
-                <TextView
-                    android:id="@+id/widget_talk_mono"
-                    style="@style/WidgetLauncherActionText"
-                    android:fontFamily="monospace"
-                    android:visibility="gone" />
             </FrameLayout>
         </LinearLayout>
     </LinearLayout>

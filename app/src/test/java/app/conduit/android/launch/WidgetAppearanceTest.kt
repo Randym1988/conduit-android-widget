@@ -15,7 +15,6 @@ import app.conduit.android.proto.BotProfile
 import androidx.core.graphics.ColorUtils
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -189,9 +188,12 @@ class WidgetAppearanceTest {
             }
             assertEquals(height >= 110, view.findViewById<View>(R.id.widget_title) != null)
         }
-        assertNotEquals(
-            inflate(LauncherWidget.build(app, 240, 110, WidgetSettings(theme = WidgetTheme.TERMINAL))).findViewById<android.widget.TextView>(R.id.widget_talk_mono).visibility,
-            inflate(LauncherWidget.build(app, 240, 110, WidgetSettings(theme = WidgetTheme.AMOLED))).findViewById<android.widget.TextView>(R.id.widget_talk_mono).visibility,
-        )
+        // Only the terminal sets its actions in monospace.
+        fun talk(theme: WidgetTheme) =
+            inflate(LauncherWidget.build(app, 240, 110, WidgetSettings(theme = theme))).findViewById<android.widget.TextView>(R.id.widget_talk_text).text
+        fun monospaced(text: CharSequence) =
+            (text as? android.text.Spanned)?.getSpans(0, text.length, android.text.style.TypefaceSpan::class.java)?.any { it.family == "monospace" } == true
+        assertTrue(monospaced(talk(WidgetTheme.TERMINAL)))
+        assertFalse(monospaced(talk(WidgetTheme.AMOLED)))
     }
 }

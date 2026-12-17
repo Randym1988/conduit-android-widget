@@ -28,17 +28,6 @@
         android:maxLines="1"
         android:paddingHorizontal="4dp" />
 
-    <TextView
-        android:id="@+id/dock_label_mono"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:ellipsize="end"
-        android:fontFamily="monospace"
-        android:importantForAccessibility="no"
-        android:maxLines="1"
-        android:paddingHorizontal="4dp"
-        android:visibility="gone" />
 
     <ImageView
         android:id="@+id/dock_chat"

@@ -38,8 +38,10 @@ internal object WidgetArt {
         val buttons: List<RectF> = emptyList(),
     )
 
-    fun panelScale(density: Float, widthDp: Int, heightDp: Int) = min(density, MAX_PANEL_PX / max(widthDp, heightDp))
-    fun tileScale(density: Float, widthDp: Float, heightDp: Float) = min(density, MAX_TILE_PX / max(widthDp, heightDp))
+    /** Pixels per dp: the screen's density, lowered so the longer side stays within [maxPx]. */
+    fun scale(density: Float, widthDp: Float, heightDp: Float, maxPx: Float) = min(density, maxPx / max(widthDp, heightDp))
+    fun panelScale(density: Float, widthDp: Int, heightDp: Int) = scale(density, widthDp.toFloat(), heightDp.toFloat(), MAX_PANEL_PX)
+    fun tileScale(density: Float, widthDp: Float, heightDp: Float) = scale(density, widthDp, heightDp, MAX_TILE_PX)
 
     private fun paint(color: Int, stroke: Float? = null) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color
@@ -72,7 +74,8 @@ internal object WidgetArt {
                     WidgetTheme.AMOLED -> 26f
                     else -> 28f
                 }
-                addRoundRect(r, min(radius, min(w, h) / 2), min(radius, min(w, h) / 2), Path.Direction.CW)
+                val corner = min(radius, min(w, h) / 2)
+                addRoundRect(r, corner, corner, Path.Direction.CW)
             }
         }
     }
@@ -142,7 +145,7 @@ internal object WidgetArt {
 
     private fun terminal(canvas: Canvas, p: WidgetPalette, w: Float, h: Float, spec: PanelSpec) {
         val cell = paint(alpha(p.surface, 0.7f))
-        val edge = paint(alpha(p.border, 1f), 1f)
+        val edge = paint(p.border, 1f)
         for (c in spec.cells + spec.buttons) {
             val r = RectF(c.left + 2f, c.top + 2f, c.right - 2f, c.bottom - 2f)
             canvas.drawRect(r, cell)
@@ -225,7 +228,7 @@ internal object WidgetArt {
             }
             WidgetTheme.TERMINAL -> {
                 canvas.drawPath(shape(1f), paint(p.accent, 1.6f))
-                canvas.drawPath(shape(2.8f), paint(alpha(p.border, 1f), 0.8f))
+                canvas.drawPath(shape(2.8f), paint(p.border, 0.8f))
             }
             WidgetTheme.AMOLED -> canvas.drawPath(shape(1f), paint(ColorUtils.blendARGB(p.border, p.accent, 0.35f), 1.2f))
             WidgetTheme.MATERIAL_YOU -> canvas.drawPath(shape(1.5f), paint(p.accent, 2.5f))

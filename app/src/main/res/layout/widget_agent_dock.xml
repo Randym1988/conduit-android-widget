@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Agent Dock shell: a themed panel bitmap behind a header, an optional message and the tile rows.
-     Text comes in a sans and a monospace twin so a theme can switch fonts; only one is visible. -->
+ -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/dock_root"
     android:layout_width="match_parent"
@@ -38,17 +38,6 @@
                 android:text="@string/widget_agent_dock_label"
                 android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/dock_title_mono"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:fontFamily="monospace"
-                android:maxLines="1"
-                android:text="@string/widget_agent_dock_label"
-                android:textStyle="bold"
-                android:visibility="gone" />
 
             <ImageView
                 android:id="@+id/dock_settings"
@@ -72,19 +61,6 @@
             android:text="@string/widget_agent_dock_label"
             android:textSize="14sp" />
 
-        <TextView
-            android:id="@+id/dock_message_mono"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:fontFamily="monospace"
-            android:gravity="center"
-            android:maxLines="3"
-            android:padding="4dp"
-            android:text="@string/widget_agent_dock_label"
-            android:textSize="14sp"
-            android:visibility="gone" />
 
         <LinearLayout
             android:id="@+id/dock_rows"

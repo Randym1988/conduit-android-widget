@@ -30,16 +30,4 @@
         android:minHeight="18dp"
         android:paddingHorizontal="4dp" />
 
-    <TextView
-        android:id="@+id/dock_label_mono"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:fontFamily="monospace"
-        android:gravity="center"
-        android:importantForAccessibility="no"
-        android:maxLines="1"
-        android:minHeight="18dp"
-        android:paddingHorizontal="4dp"
-        android:visibility="gone" />
 </LinearLayout>

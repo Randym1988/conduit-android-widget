@@ -370,20 +370,19 @@ internal fun buildDock(
         WidgetTheme.MATERIAL_YOU -> palette.text
     }
     val titleSize = if (settings.theme == WidgetTheme.MATERIAL_YOU) 15f else 11f
-    views.setThemedText(R.id.dock_title, R.id.dock_title_mono, mono, settings.theme.heading(tr("Agent Dock")), titleColor, titleSize)
+    views.setThemedText(R.id.dock_title, mono, settings.theme.heading(tr("Agent Dock")), titleColor, titleSize)
     views.setInt(R.id.dock_settings, "setColorFilter", palette.accent)
     settingsTap?.let { views.setOnClickPendingIntent(R.id.dock_settings, it) }
     views.setViewVisibility(R.id.dock_rows, if (message == null) View.VISIBLE else View.GONE)
     views.removeAllViews(R.id.dock_rows)
     views.setViewVisibility(R.id.dock_message, View.GONE)
-    views.setViewVisibility(R.id.dock_message_mono, View.GONE)
     if (message != null) {
-        views.setThemedText(R.id.dock_message, R.id.dock_message_mono, mono, message, palette.text, 14f)
-        messageTap?.let { views.setOnClickPendingIntent(if (mono) R.id.dock_message_mono else R.id.dock_message, it) }
+        views.setThemedText(R.id.dock_message, mono, message, palette.text, 14f)
+        messageTap?.let { views.setOnClickPendingIntent(R.id.dock_message, it) }
         return views
     }
     val list = plan.layout == WidgetLayout.LIST
-    val canvasH = if (list) plan.cellH else plan.cellH - if (plan.names) 18 else 0
+    val canvasH = if (list) plan.cellH else plan.cellH - if (plan.names) LABEL_DP else 0
     val canvasW = if (list) plan.cellH else plan.cellW
     val scale = WidgetArt.tileScale(density, canvasW, canvasH)
     tiles.take(plan.shown).chunked(plan.columns).forEach { group ->
@@ -394,7 +393,7 @@ internal fun buildDock(
             view.setImageViewBitmap(R.id.dock_avatar, WidgetArt.avatar(palette, settings, photo, canvasW, canvasH, plan.avatarDp.toFloat(), scale))
             val hidden = if (list) View.INVISIBLE else View.GONE
             val labelSp = if (list) 15f else (plan.avatarDp * 0.2f).coerceIn(10f, 14f)
-            view.setThemedText(R.id.dock_label, R.id.dock_label_mono, mono, tile.label, palette.text, labelSp,
+            view.setThemedText(R.id.dock_label, mono, tile.label, palette.text, labelSp,
                 if (plan.names) View.VISIBLE else hidden)
             if (list) view.setInt(R.id.dock_chat, "setColorFilter", palette.accent)
             view.setContentDescription(R.id.dock_tile, tile.label)
