@@ -69,7 +69,8 @@ class LauncherWidget : AppWidgetProvider() {
                 val size = if (settings.theme == WidgetTheme.MATERIAL_YOU) 18f else 15f
                 views.setThemedText(R.id.widget_title, R.id.widget_title_mono, mono, settings.theme.heading(openLabel), voice, size)
             }
-            val actionSize = if (plan.expanded) 14f else 13f
+            // Monospace brackets are wide, so the terminal's actions are set smaller to fit unclipped.
+            val actionSize = (if (plan.expanded) 14f else 13f) - if (mono) 2f else 0f
             views.setThemedText(R.id.widget_new_chat_text, R.id.widget_new_chat_mono, mono, settings.theme.action(tr("New Chat")), voice, actionSize)
             views.setThemedText(R.id.widget_talk_text, R.id.widget_talk_mono, mono, settings.theme.action(tr("Talk")), voice, actionSize)
             if (interactive) {
