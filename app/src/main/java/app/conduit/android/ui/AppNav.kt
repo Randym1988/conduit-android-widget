@@ -405,6 +405,7 @@ fun AppNav(
                             connection, OkHttpDashboardAuthSource(app.httpClient), app.credentialStore, app.chatCache,
                             biometricsAvailable = BiometricAuth.isAvailable(app),
                             startEmptyForNewDashboard = hasExistingSessionBelow,
+                            onSignedIn = app.appLock::unlocked,
                         )
                     }
                 },
