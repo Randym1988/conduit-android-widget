@@ -3,6 +3,7 @@ package app.conduit.android.launch
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -91,6 +92,7 @@ open class LauncherWidgetConfigActivity : ComponentActivity() {
                 val revision = state?.revision?.collectAsState()?.value
                 val scope = remember(revision) { state?.scope() }
                 val bots = remember(revision) { state?.bots() }
+                val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
                 var launcherPrivate by rememberSaveable { mutableStateOf(saved.showPrivateContent) }
                 var dockPrivate by remember(scope) {
                     mutableStateOf(saved.showPrivateContent && initial?.scope == scope && scope != null)
@@ -112,6 +114,7 @@ open class LauncherWidgetConfigActivity : ComponentActivity() {
                         ConduitSectionHeader(title = tr("Bots"), horizontalPadding = 0.dp)
                         ConduitSettingsCard(modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp)) {
+                                if (debuggable) Footnote("Debug: ${state?.diagnose()}")
                                 if (scope == null) Footnote(tr("Conduit is signed out, locked or reconnecting. Open Conduit, sign in or unlock it, then come back here."))
                                 else if (bots.isNullOrEmpty()) Footnote(tr("Open Bots in Conduit to load your agents."))
                                 selected.forEachIndexed { index, target ->

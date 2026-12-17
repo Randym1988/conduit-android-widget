@@ -134,6 +134,21 @@ internal class AgentDockState(private val app: ConduitApp) {
         return DockScope(dashboard, signIn, credentials.profile)
     }
 
+    /** Names the check that keeps [scope] or [bots] empty. Shown only in debuggable builds, and holds no account data. */
+    @Synchronized fun diagnose(): String {
+        val generation = app.connection.dockGeneration.get()
+        val credentials = app.connection.activeDockCredentials()
+        return when {
+            currentGeneration != generation -> "session generation $currentGeneration, expected $generation"
+            credentials == null -> "no active sign-in"
+            app.appLock.locked.value || app.appLock.needsUnlock(credentials) -> "app lock needs unlocking"
+            app.dashboardRegistry.find(credentials.baseUrl) == null -> "dashboard missing from the remembered list"
+            !prefs.contains("id") -> "no sign-in id"
+            cache.bots(scope()) == null -> "signed in, but no roster received yet"
+            else -> "ready, ${cache.bots(scope())?.size} agents"
+        }
+    }
+
     @Synchronized fun sessionChanged(reset: Boolean) {
         if (reset || !prefs.contains("id")) {
             prefs.edit().putString("id", UUID.randomUUID().toString()).commit()
