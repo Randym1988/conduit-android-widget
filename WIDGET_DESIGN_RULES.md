@@ -1,7 +1,7 @@
-# Claude instructions
+# Widget design rules
 
 Read `AGENTS.md` and `CONTRIBUTING.md` first; they apply here. This file only
-records the widget design requirements so later sessions keep them.
+records the widget design requirements so later work keeps them.
 
 ## Widgets: visual design contract
 
