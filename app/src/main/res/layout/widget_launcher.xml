@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The home-screen launcher widget (iOS ConduitWidgets "Native" launcher): the
+<!-- The expanded home-screen launcher widget (iOS ConduitWidgets "Native" launcher): the
      mark, the title, and New Chat / Talk buttons. The mark is the app icon; no
      Conduit-chan art ships here. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -7,7 +7,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="12dp"
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="6dp"
     android:background="@drawable/widget_background">
 
     <LinearLayout
@@ -30,7 +31,8 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="10dp"
-            android:maxLines="2"
+            android:importantForAccessibility="no"
+            android:maxLines="1"
             android:ellipsize="end"
             android:textColor="@android:color/white"
             android:textSize="16sp"
@@ -44,31 +46,11 @@
 
         <TextView
             android:id="@+id/widget_new_chat"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:background="@drawable/widget_button_background"
-            android:gravity="center"
-            android:maxLines="1"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
-            android:textColor="@android:color/white"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            style="@style/WidgetLauncherAction" />
 
         <TextView
             android:id="@+id/widget_talk"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/widget_button_background"
-            android:gravity="center"
-            android:maxLines="1"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
-            android:textColor="@android:color/white"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            style="@style/WidgetLauncherAction"
+            android:layout_marginStart="8dp" />
     </LinearLayout>
 </LinearLayout>

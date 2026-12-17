@@ -379,6 +379,17 @@ class ConduitApp : Application() {
         }
     }
 
+    /** Font size, density and light/dark are what the widget draws from; other changes leave it alone. */
+    private var widgetLook = ""
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val look = "${newConfig.fontScale}/${newConfig.densityDpi}/${newConfig.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK}"
+        if (look == widgetLook) return
+        widgetLook = look
+        app.conduit.android.launch.LauncherWidget.refreshAll(this)
+    }
+
     override fun onCreate() {
         super.onCreate()
         DiagLog.installCrashHandler(this)
