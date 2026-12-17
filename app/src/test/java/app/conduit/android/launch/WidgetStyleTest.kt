@@ -109,6 +109,29 @@ class WidgetStyleTest {
         assertTrue(ColorUtils.calculateContrast(ensureContrast(0xFFEEEEEE.toInt(), light, 3.0), light) >= 3.0)
     }
 
+    @Test fun aNewDockHasItsHeaderAndBigPictures() {
+        // The default placement (about three rows) is tall enough for the settings shortcut.
+        planDock(base, 280, 160, 3).let {
+            assertTrue(it.header)
+            assertTrue(it.avatarDp >= 48)
+        }
+    }
+
+    @Test fun nameSlotFollowsTheFontScaleWithACap() {
+        val normal = planDock(base, 340, 180, 3)
+        val large = planDock(base, 340, 180, 3, fontScale = 1.3f)
+        val huge = planDock(base, 340, 180, 3, fontScale = 2f)
+        assertEquals(LABEL_DP, normal.labelDp)
+        assertEquals(Math.round(LABEL_DP * MAX_LABEL_SCALE), large.labelDp)
+        assertEquals(large.labelDp, huge.labelDp)
+        // Larger names cost the picture only a little, and never grow it.
+        assertTrue(large.avatarDp <= normal.avatarDp)
+        assertTrue(normal.avatarDp - large.avatarDp <= 8)
+        // Without names the font scale changes nothing.
+        val bare = base.copy(showNames = false)
+        assertEquals(planDock(bare, 340, 180, 3).avatarDp, planDock(bare, 340, 180, 3, fontScale = 2f).avatarDp)
+    }
+
     @Test fun themesSpeakInTheirOwnVoice() {
         assertEquals("AGENT DOCK", WidgetTheme.JARVIS.heading("Agent Dock"))
         assertEquals("> AGENT DOCK_", WidgetTheme.TERMINAL.heading("Agent Dock"))

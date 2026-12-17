@@ -100,6 +100,9 @@ internal const val WIDGET_PADDING_DP = 10
 internal const val DOCK_HEADER_DP = 48
 private const val MIN_TILE_DP = 56
 internal const val LABEL_DP = 18
+
+/** Names grow with the system font up to this much; past it the picture keeps its room. */
+internal const val MAX_LABEL_SCALE = 1.3f
 private const val MIN_ACCENT_CONTRAST = 3.0
 private const val UNKNOWN_WIDTH_DP = 180
 private const val UNKNOWN_HEIGHT_DP = 110
@@ -177,6 +180,7 @@ internal data class DockPlan(
     val avatarDp: Int,
     val widthDp: Int,
     val heightDp: Int,
+    val labelDp: Int = LABEL_DP,
 ) {
     val areaTop get() = WIDGET_PADDING_DP + if (header) DOCK_HEADER_DP else 0
     val cellW get() = (widthDp - 2 * WIDGET_PADDING_DP) / columns.toFloat()
@@ -186,9 +190,11 @@ internal data class DockPlan(
 /**
  * Plans the dock from its real size in dp, never from launcher cells. Unknown
  * sizes (0) read as a compact widget. [forceHeader] keeps the settings shortcut
- * reachable when there is nothing else to show.
+ * reachable when there is nothing else to show. [fontScale] is the system font
+ * scale: the name slot grows with it (up to [MAX_LABEL_SCALE]) so the pictures give up
+ * only the room the larger names need.
  */
-internal fun planDock(settings: WidgetSettings, widthDp: Int, heightDp: Int, count: Int, forceHeader: Boolean = false): DockPlan {
+internal fun planDock(settings: WidgetSettings, widthDp: Int, heightDp: Int, count: Int, forceHeader: Boolean = false, fontScale: Float = 1f): DockPlan {
     val w = widthDp.takeIf { it > 0 } ?: UNKNOWN_WIDTH_DP
     val h = heightDp.takeIf { it > 0 } ?: UNKNOWN_HEIGHT_DP
     val agents = count.coerceIn(1, DOCK_LIMIT)
@@ -211,7 +217,8 @@ internal fun planDock(settings: WidgetSettings, widthDp: Int, heightDp: Int, cou
         else -> minOf(agents, fitColumns) to 1
     }
     val cell = DockPlan(layout, columns, rows, 0, header, settings.showNames, 0, w, h)
-    val label = if (settings.showNames && layout != WidgetLayout.LIST) LABEL_DP else 0
+    val labelDp = Math.round(LABEL_DP * fontScale.coerceIn(1f, MAX_LABEL_SCALE))
+    val label = if (settings.showNames && layout != WidgetLayout.LIST) labelDp else 0
     val fit = if (layout == WidgetLayout.LIST) minOf(cell.cellH - 8, cell.cellW * 0.4f) else minOf(cell.cellW - 8, cell.cellH - label - 6)
     val capped = fit.coerceIn(28f, 120f)
     val avatar = when (settings.avatarSize) {
@@ -221,7 +228,7 @@ internal fun planDock(settings: WidgetSettings, widthDp: Int, heightDp: Int, cou
         AvatarSize.AUTO -> minOf(capped, if (h < 140) 56f else if (h < 220) 88f else 120f) // compact, standard, expanded
     }
     return DockPlan(layout, columns, rows, minOf(agents, columns * rows), header, settings.showNames,
-        avatar.toInt().coerceAtLeast(24), w, h)
+        avatar.toInt().coerceAtLeast(24), w, h, labelDp)
 }
 
 /** The launcher widget at a given size: expanded adds a title row above the buttons. */

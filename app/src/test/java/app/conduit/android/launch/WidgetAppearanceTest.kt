@@ -180,6 +180,36 @@ class WidgetAppearanceTest {
         assertTrue(inflate(LauncherWidget.build(app, 240, 110, WidgetSettings(), interactive = false)).all().none { it.hasOnClickListeners() })
     }
 
+    @Test fun lockedMessageShowsTheLockGlyphAndStaysTappable() {
+        val tap = AgentDockWidget.pending(app, DockTap(1, "token", 0))
+        for (theme in WidgetTheme.entries) {
+            val settings = WidgetSettings(theme = theme)
+            val locked = inflate(buildDock(app, settings, 240, 110, emptyList(), "Open Conduit to unlock or sign in", null, tap, tap, locked = true))
+            assertEquals(View.VISIBLE, locked.all().first { it.id == R.id.dock_message_icon }.visibility)
+            assertTrue(locked.all().first { it.id == R.id.dock_message }.hasOnClickListeners())
+            // Even this short, the settings shortcut stays reachable.
+            assertEquals(View.VISIBLE, locked.all().first { it.id == R.id.dock_settings }.visibility)
+            val plain = inflate(buildDock(app, settings, 240, 110, emptyList(), "Disconnected", null, tap, tap))
+            assertEquals(View.GONE, plain.all().first { it.id == R.id.dock_message_icon }.visibility)
+        }
+    }
+
+    @Config(sdk = [35], qualifiers = "xxxhdpi")
+    @Test fun largeSystemFontKeepsNamesInsideTheirSlot() {
+        val config = app.resources.configuration
+        val before = config.fontScale
+        config.fontScale = 2f
+        try {
+            val tiles = sampleTiles(3)
+            val view = inflate(buildDock(app, WidgetSettings(), 340, 180, tiles, null, null, null, null))
+            val plan = planDock(WidgetSettings(), 340, 180, 3, fontScale = 2f)
+            assertEquals(Math.round(LABEL_DP * MAX_LABEL_SCALE), plan.labelDp)
+            assertEquals(3, view.all().count { it.id == R.id.dock_tile })
+        } finally {
+            config.fontScale = before
+        }
+    }
+
     @Test fun launcherDrawsEveryThemeAndKeepsItsActions() {
         for (theme in WidgetTheme.entries) for (height in listOf(56, 110, 160)) {
             val view = inflate(LauncherWidget.build(app, 240, height, WidgetSettings(theme = theme)))

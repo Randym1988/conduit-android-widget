@@ -187,7 +187,7 @@ Its layout is **Automatic** or one of **Horizontal** (one row), **Grid** (up to
 two rows) and **List** (picture, name, chat icon), chosen from the widget's real
 size. Picture size (automatic, small, medium, large), header and names can be
 hidden or changed per widget; the header appears only when the widget is tall
-enough, and carries the settings shortcut. It offers generic
+enough, and carries the settings shortcut; a new dock is placed tall enough for it. Names follow the system font size up to 130%. A locked or signed-out dock shows a lock glyph and a tap opens Conduit. It offers generic
 labels by default. **Show private content** puts agent names and pictures on
 the home screen for anyone who can see or unlock the phone; it does not depend
 on app lock, which still guards opening a chat. The last loaded roster stays

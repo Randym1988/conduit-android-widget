@@ -40,7 +40,16 @@ standard 280–400 × 140–220, expanded 280–400 × 220–360.
 - **Horizontal**: one row, evenly spaced. **Grid**: one or two rows, up to six
   agents. **List**: picture left, name centre, chat icon right, rows of at
   least 56 dp. **Automatic** picks from size and agent count.
-- The header needs 150 dp of height (or shows when there is only a message).
+- The header needs 150 dp of height (or shows when there is only a message). A new
+  dock is placed about three cells tall (`targetCellHeight` 3, `minHeight` 160 dp) so
+  it has the header and the settings shortcut at once; it can still be resized to
+  112 dp. Docks already on the home screen keep their size.
+- Names use sp, but the name slot grows with the system font only up to 130%
+  (`MAX_LABEL_SCALE`); the text is held to the same cap, so a huge font shrinks
+  the pictures a little and never clips a name.
+- When Conduit is locked, signed out or reconnecting, the dock shows a themed lock
+  glyph over "Open Conduit to unlock or sign in" and keeps the settings shortcut.
+  The message is tappable and shows no agent data.
 - Picture size is derived from the cell: automatic is capped at 56, 88 and 120 dp
   for compact, standard and expanded. Typical ranges are 40–56, 56–88, 80–120.
 - Pictures are centre-cropped and masked, never stretched. Missing pictures

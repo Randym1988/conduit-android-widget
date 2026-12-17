@@ -245,7 +245,9 @@ class AgentDockWidget : AppWidgetProvider() {
                 }
                 val activity = if (selection == null || selection.bots.isEmpty()) AgentDockConfigActivity::class.java else MainActivity::class.java
                 val messageTap = PendingIntent.getActivity(context, 0, setupIntent(context, id, activity), flags)
-                return buildDock(context, settings, width, height, emptyList(), message, null, settingsTap, messageTap)
+                // Locked, signed out or reconnecting: the lock glyph says it is Conduit's choice, not a broken widget.
+                val locked = selection != null && selection.bots.isNotEmpty() && state?.scope() == null
+                return buildDock(context, settings, width, height, emptyList(), message, null, settingsTap, messageTap, locked)
             }
             val tiles = dockTiles(settings.showPrivateContent, available) { state?.picture(it) }
             val taps = { slot: Int -> pending(context, DockTap(id, checkNotNull(scoped).token, slot)) }
@@ -363,10 +365,14 @@ internal fun buildDock(
     taps: ((Int) -> PendingIntent)?,
     settingsTap: PendingIntent?,
     messageTap: PendingIntent?,
+    locked: Boolean = false,
 ): RemoteViews {
     val palette = widgetPalette(context, settings)
-    val plan = planDock(settings, widthDp, heightDp, tiles.size, forceHeader = message != null)
+    val fontScale = context.resources.configuration.fontScale
+    val plan = planDock(settings, widthDp, heightDp, tiles.size, forceHeader = message != null, fontScale = fontScale)
     val density = context.resources.displayMetrics.density
+    // Names are sp, so the system scales them; this keeps them inside the slot the plan reserved.
+    val nameScale = minOf(fontScale, MAX_LABEL_SCALE) / fontScale
     val mono = settings.theme == WidgetTheme.TERMINAL
     val views = RemoteViews(context.packageName, R.layout.widget_agent_dock)
     val pad = WIDGET_PADDING_DP.toFloat()
@@ -392,12 +398,15 @@ internal fun buildDock(
     views.removeAllViews(R.id.dock_rows)
     views.setViewVisibility(R.id.dock_message, View.GONE)
     if (message != null) {
-        views.setThemedText(R.id.dock_message, mono, message, palette.text, 14f)
+        views.setViewVisibility(R.id.dock_message, View.VISIBLE)
+        views.setViewVisibility(R.id.dock_message_icon, if (locked) View.VISIBLE else View.GONE)
+        views.setInt(R.id.dock_message_icon, "setColorFilter", palette.accent)
+        views.setThemedText(R.id.dock_message_text, mono, message, palette.text, 14f)
         messageTap?.let { views.setOnClickPendingIntent(R.id.dock_message, it) }
         return views
     }
     val list = plan.layout == WidgetLayout.LIST
-    val canvasH = if (list) plan.cellH else plan.cellH - if (plan.names) LABEL_DP else 0
+    val canvasH = if (list) plan.cellH else plan.cellH - if (plan.names) plan.labelDp else 0
     val canvasW = if (list) plan.cellH else plan.cellW
     val scale = WidgetArt.tileScale(density, canvasW, canvasH)
     tiles.take(plan.shown).chunked(plan.columns).forEach { group ->
@@ -407,7 +416,7 @@ internal fun buildDock(
             val photo = tile.picture ?: initialsAvatar(tile.initials, palette.surface, palette.accent, PLACEHOLDER_PX)
             view.setImageViewBitmap(R.id.dock_avatar, WidgetArt.avatar(palette, settings, photo, canvasW, canvasH, plan.avatarDp.toFloat(), scale))
             val hidden = if (list) View.INVISIBLE else View.GONE
-            val labelSp = if (list) 15f else (plan.avatarDp * 0.2f).coerceIn(10f, 14f)
+            val labelSp = if (list) 15f else (plan.avatarDp * 0.2f).coerceIn(10f, 14f) * nameScale
             view.setThemedText(R.id.dock_label, mono, tile.label, palette.text, labelSp,
                 if (plan.names) View.VISIBLE else hidden)
             if (list) view.setInt(R.id.dock_chat, "setColorFilter", palette.accent)
