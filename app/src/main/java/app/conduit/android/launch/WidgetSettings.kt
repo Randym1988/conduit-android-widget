@@ -33,6 +33,7 @@ enum class WidgetAppearance(val key: String) {
 data class WidgetSettings(
     val appearance: WidgetAppearance = WidgetAppearance.FOLLOW_APP,
     val showPrivateContent: Boolean = false,
+    val style: WidgetStyle = WidgetStyle(),
 ) {
     /** Whether the widget draws dark, given the app's theme pick and whether the device is dark. */
     fun isDark(app: ThemePreference, systemDark: Boolean): Boolean = when (appearance) {
@@ -66,6 +67,7 @@ object WidgetSettingsStore {
     private fun JSONObject.settings() = WidgetSettings(
         appearance = WidgetAppearance.fromKey(optString("appearance")),
         showPrivateContent = opt("private") == true,
+        style = WidgetStyle.fromJson(optJSONObject("style")),
     )
 
     private fun read(context: Context, id: Int) = readJson(context, id)?.settings()
@@ -74,6 +76,7 @@ object WidgetSettingsStore {
         .put("v", VERSION)
         .put("appearance", settings.appearance.key)
         .put("private", settings.showPrivateContent)
+        .put("style", settings.style.toJson())
         .toString()
 
     internal fun loadDock(context: Context, id: Int): Pair<WidgetSettings, DockSelection?> {

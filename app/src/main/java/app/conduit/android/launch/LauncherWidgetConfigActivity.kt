@@ -25,7 +25,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.isSystemInDarkTheme
+import org.json.JSONObject
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +42,7 @@ import app.conduit.android.ConduitApp
 import app.conduit.android.R
 import app.conduit.android.data.tr
 import app.conduit.android.data.trf
+import app.conduit.android.proto.BotProfile
 import app.conduit.android.ui.AppLanguageController
 import app.conduit.android.ui.ConduitTheme
 import app.conduit.android.ui.Footnote
@@ -78,6 +82,10 @@ open class LauncherWidgetConfigActivity : ComponentActivity() {
         setContent {
             ConduitTheme {
                 var appearance by rememberSaveable { mutableStateOf(saved.appearance) }
+                var style by rememberSaveable(stateSaver = Saver<WidgetStyle, String>(
+                    save = { it.toJson().toString() },
+                    restore = { WidgetStyle.fromJson(JSONObject(it)) },
+                )) { mutableStateOf(saved.style) }
                 val revision = state?.revision?.collectAsState()?.value
                 val scope = remember(revision) { state?.scope() }
                 val bots = remember(revision) { state?.bots() }
@@ -119,14 +127,21 @@ open class LauncherWidgetConfigActivity : ComponentActivity() {
                         ConduitSectionHeader(title = tr("Appearance"), horizontalPadding = 0.dp)
                         ConduitSettingsCard(modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                if (!dock) WidgetPreview(WidgetSettings(appearance, showPrivate))
-                                SettingsSegmentedBar(
-                                    options = WidgetAppearance.entries,
-                                    selectedOption = appearance,
-                                    labelOf = { it.title },
-                                    onSelect = { appearance = it },
-                                )
-                                Footnote(tr("Follow app uses the theme chosen in Conduit’s Appearance settings."))
+                                if (dock) {
+                                    val settings = WidgetSettings(appearance, showPrivate, style)
+                                    val dark = settings.isDark(AppearanceSettings.preference, isSystemInDarkTheme())
+                                    DockPreview(settings, dark, previewEntries(selected, bots, showPrivate, state))
+                                    DockAppearanceControls(style, { style = it }, appearance, { appearance = it })
+                                } else {
+                                    WidgetPreview(WidgetSettings(appearance, showPrivate))
+                                    SettingsSegmentedBar(
+                                        options = WidgetAppearance.entries,
+                                        selectedOption = appearance,
+                                        labelOf = { it.title },
+                                        onSelect = { appearance = it },
+                                    )
+                                    Footnote(tr("Follow app uses the theme chosen in Conduit’s Appearance settings."))
+                                }
                             }
                         }
                     }
@@ -146,7 +161,7 @@ open class LauncherWidgetConfigActivity : ComponentActivity() {
                         ConduitAccentButton(
                             label = tr("Save"),
                             onClick = {
-                                val settings = WidgetSettings(appearance, showPrivate)
+                                val settings = WidgetSettings(appearance, showPrivate, style)
                                 if (dock) {
                                     // Saving without a signed-in, unlocked account would erase the saved agents.
                                     if (scope == null || state?.scope() != scope) return@ConduitAccentButton
@@ -180,6 +195,14 @@ open class LauncherWidgetConfigActivity : ComponentActivity() {
     }
 
     private fun resultIntent(id: Int) = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+}
+
+/** Chosen agents as the preview draws them, or sample agents until some are chosen. No taps are attached. */
+private fun previewEntries(selected: List<DockBot>, bots: List<BotProfile>?, showPrivate: Boolean, state: AgentDockState?): List<DockEntry> {
+    val real = selected.mapIndexedNotNull { slot, target ->
+        bots?.singleOrNull(target::matches)?.let { dockEntry(showPrivate, it, slot, state?.picture(it), null) }
+    }
+    return real.ifEmpty { (1..3).map { DockEntry(trf("Agent %s", it.toString()), it.toString(), null, null) } }
 }
 
 class AgentDockConfigActivity : LauncherWidgetConfigActivity() {
