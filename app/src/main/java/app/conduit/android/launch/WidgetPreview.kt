@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -64,9 +63,9 @@ internal fun WidgetPreview(size: PreviewSize, heightDp: Int, build: (widthDp: In
                     modifier = Modifier
                         .requiredSize(size.widthDp.dp, heightDp.dp)
                         .graphicsLayer {
+                            // requiredSize centres the full-size view in the scaled box, so scale about its centre.
                             scaleX = scale
                             scaleY = scale
-                            transformOrigin = TransformOrigin(0f, 0f)
                         },
                 )
             }
