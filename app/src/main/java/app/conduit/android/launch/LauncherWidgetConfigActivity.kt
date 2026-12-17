@@ -100,6 +100,7 @@ open class LauncherWidgetConfigActivity : ComponentActivity() {
                     mutableStateOf(initial?.takeIf { it.scope == scope }?.bots.orEmpty())
                 }
                 val settings = look.copy(showPrivateContent = showPrivate)
+                var problem by remember { mutableStateOf<String?>(null) }
                 // The preview shows the chosen agents, or samples that name nobody while none is chosen.
                 val tiles = remember(showPrivate, selected, bots) {
                     val chosen = selected.mapIndexedNotNull { slot, target -> bots?.singleOrNull(target::matches)?.let { slot to it } }
@@ -111,7 +112,8 @@ open class LauncherWidgetConfigActivity : ComponentActivity() {
                         ConduitSectionHeader(title = tr("Bots"), horizontalPadding = 0.dp)
                         ConduitSettingsCard(modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp)) {
-                                if (bots.isNullOrEmpty()) Footnote(tr("Open Bots in Conduit to load your agents."))
+                                if (scope == null) Footnote(tr("Conduit is signed out, locked or reconnecting. Open Conduit, sign in or unlock it, then come back here."))
+                                else if (bots.isNullOrEmpty()) Footnote(tr("Open Bots in Conduit to load your agents."))
                                 selected.forEachIndexed { index, target ->
                                     val label = bots?.singleOrNull(target::matches)?.displayLabel ?: tr("Unavailable agent")
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -146,21 +148,28 @@ open class LauncherWidgetConfigActivity : ComponentActivity() {
                         }
                     }
                     item(key = "save") {
+                        problem?.let { Footnote(it) }
                         ConduitAccentButton(
                             label = tr("Save"),
                             onClick = {
                                 if (dock) {
                                     // Saving without a signed-in, unlocked account would erase the saved agents.
-                                    if (scope == null || state?.scope() != scope) return@ConduitAccentButton
+                                    if (scope == null || state?.scope() != scope) {
+                                        problem = tr("Conduit is signed out, locked or reconnecting. Open Conduit, sign in or unlock it, then try again.")
+                                        return@ConduitAccentButton
+                                    }
                                     val previous = initial?.takeIf { it.scope == scope }?.bots.orEmpty()
                                     val live = state?.bots().orEmpty()
-                                    if (selected.any { it !in previous && live.none(it::matches) }) return@ConduitAccentButton
+                                    if (selected.any { it !in previous && live.none(it::matches) }) {
+                                        problem = tr("A chosen agent is not loaded. Open Bots in Conduit, then try again.")
+                                        return@ConduitAccentButton
+                                    }
                                     val selection = scope?.let { DockSelection(it, java.util.UUID.randomUUID().toString(), selected) }
                                     if (WidgetSettingsStore.saveDock(this@LauncherWidgetConfigActivity, id, settings, selection)) {
                                         AgentDockWidget.refresh(this@LauncherWidgetConfigActivity, id)
                                         finishSaved(id)
-                                    }
-                                } else save(id, settings)
+                                    } else problem = tr("Could not save this widget. Remove it and add it again.")
+                                } else if (!save(id, settings)) problem = tr("Could not save this widget. Remove it and add it again.")
                             },
                             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                         )
@@ -170,10 +179,12 @@ open class LauncherWidgetConfigActivity : ComponentActivity() {
         }
     }
 
-    internal fun save(id: Int, settings: WidgetSettings) {
-        if (!WidgetSettingsStore.save(this, id, settings)) return
+    /** Returns false, leaving the screen open, when the settings could not be saved. */
+    internal fun save(id: Int, settings: WidgetSettings): Boolean {
+        if (!WidgetSettingsStore.save(this, id, settings)) return false
         LauncherWidget.refresh(this, id)
         finishSaved(id)
+        return true
     }
 
     private fun finishSaved(id: Int) {
