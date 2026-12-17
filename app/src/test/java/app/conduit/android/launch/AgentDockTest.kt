@@ -134,16 +134,6 @@ class AgentDockTest {
         assertNull(dockChat(bot, listOf(right.copy(title = "Other"))))
     }
 
-    @Test fun gridScalesWithSizeAndHandlesUnknownOrEmptyDimensions() {
-        assertEquals(DockGrid(1, 1, false), dockGrid(0, 0, 3))
-        assertEquals(DockGrid(1, 1, false), dockGrid(180, 120, 0))
-        assertEquals(DockGrid(3, 1, false), dockGrid(180, 120, 6))
-        assertEquals(DockGrid(6, 1, false), dockGrid(360, 120, 6))
-        assertEquals(DockGrid(3, 2, false), dockGrid(180, 240, 6))
-        // Few agents in a roomy widget get large tiles and no empty second row.
-        assertEquals(DockGrid(2, 1, true), dockGrid(300, 180, 2))
-    }
-
     private val alphaBot = BotProfile("alpha", canonicalSession = BotCanonicalSession("chat-alpha", null, null, null), hasAvatar = true)
     private val bitmap get() = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
 

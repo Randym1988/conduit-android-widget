@@ -45,6 +45,21 @@ makes in-flight fetches and refreshes discard their write, returned picture and
 callback if the store was cleared meanwhile. After process death the roster is not
 persisted; open Conduit or Bots once and tiles return with their stored pictures.
 
+## Visual redesign (design contract v1.0)
+
+Device acceptance of the first Agent Dock look failed (tiny pictures in grey
+slabs). The dock and the launcher widget now share one appearance system with
+four themes (JARVIS HUD, Retro terminal, AMOLED, Material You), responsive
+Horizontal, Grid and List layouts, large masked pictures, per-widget
+customization and a live configuration preview built from the same RemoteViews.
+See [DESIGN.md](DESIGN.md). Settings store version 2 migrates version 1 values
+as Material You. The old tile grid arithmetic (`dockGrid`) is replaced by
+`planDock`, and its test by the plan tests in `WidgetStyleTest`.
+Unit tests, lint and the simulated gallery run in CI; **device acceptance is
+still open**: all four themes on a real launcher at compact and expanded sizes,
+resize, reconfigure, dynamic colour on Android 12+, API 26 fallback palette,
+TalkBack, large font and the preview's likeness to the home screen.
+
 ## Device checks
 
 Phases 1 and 2 passed Samsung device testing as reported by the project owner.

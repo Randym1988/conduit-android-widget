@@ -26,14 +26,34 @@ enum class WidgetAppearance(val key: String) {
 }
 
 /**
- * The choices for one placed widget. Defaults are the safe ones: follow the
- * app, and no private content (reserved for widgets that show chat or agent
- * details; none do yet).
+ * The choices for one placed widget. Defaults are the safe ones: no private
+ * content, and Material You following the app, which is what widgets saved
+ * before themes existed looked like. [forTheme] gives a theme its own
+ * defaults. [appearance] only matters to Material You; the other themes are
+ * fixed palettes. A null [accent] means the theme's own accent.
  */
 data class WidgetSettings(
     val appearance: WidgetAppearance = WidgetAppearance.FOLLOW_APP,
     val showPrivateContent: Boolean = false,
+    val theme: WidgetTheme = WidgetTheme.MATERIAL_YOU,
+    val layout: WidgetLayout = WidgetLayout.AUTO,
+    val accent: Int? = null,
+    val opacity: Int = 100,
+    val avatarSize: AvatarSize = AvatarSize.AUTO,
+    val avatarShape: AvatarShape = AvatarShape.CIRCLE,
+    val showHeader: Boolean = true,
+    val showNames: Boolean = true,
+    val showBorder: Boolean = true,
 ) {
+    /** The same widget with every look setting back at [theme]'s defaults. */
+    fun forTheme(theme: WidgetTheme) = WidgetSettings(
+        appearance = appearance,
+        showPrivateContent = showPrivateContent,
+        theme = theme,
+        opacity = theme.defaultOpacity,
+        avatarShape = theme.defaultShape,
+    )
+
     /** Whether the widget draws dark, given the app's theme pick and whether the device is dark. */
     fun isDark(app: ThemePreference, systemDark: Boolean): Boolean = when (appearance) {
         WidgetAppearance.DARK -> true
@@ -53,27 +73,53 @@ data class WidgetSettings(
  */
 object WidgetSettingsStore {
     private const val PREFS_NAME = "conduit_widget_settings"
-    private const val VERSION = 1
+    private const val VERSION = 2
 
     fun load(context: Context, id: Int): WidgetSettings =
         read(context, id) ?: WidgetSettings()
 
+    /** Whether this widget was ever saved; a freshly added one starts from the new-widget look instead. */
+    fun isSaved(context: Context, id: Int, dock: Boolean = false) = readJson(context, id, dock) != null
+
     private fun readJson(context: Context, id: Int, dock: Boolean = false): JSONObject? = runCatching {
         val value = prefs(context).getString(key(id, dock), null) ?: return null
-        JSONObject(value).takeIf { it.getInt("v") == VERSION }
+        JSONObject(value).takeIf { it.getInt("v") in 1..VERSION }
     }.getOrNull()
 
+    /** Version 1 had no look settings, so every field below falls back to its default. */
     private fun JSONObject.settings() = WidgetSettings(
         appearance = WidgetAppearance.fromKey(optString("appearance")),
         showPrivateContent = opt("private") == true,
+        theme = WidgetTheme.fromKey(optString("theme")),
+        layout = WidgetLayout.fromKey(optString("layout")),
+        accent = if (has("accent")) optInt("accent") else null,
+        opacity = optInt("opacity", 100).coerceIn(MIN_OPACITY, 100),
+        avatarSize = AvatarSize.fromKey(optString("avatarSize")),
+        avatarShape = AvatarShape.fromKey(optString("avatarShape")),
+        showHeader = optBoolean("header", true),
+        showNames = optBoolean("names", true),
+        showBorder = optBoolean("border", true),
     )
 
     private fun read(context: Context, id: Int) = readJson(context, id)?.settings()
 
-    private fun encode(settings: WidgetSettings): String = JSONObject()
+    /** Restores settings saved by [encode], e.g. across a rotation of the configuration screen. */
+    internal fun decode(value: String): WidgetSettings? =
+        runCatching { JSONObject(value).settings() }.getOrNull()
+
+    internal fun encode(settings: WidgetSettings): String = JSONObject()
         .put("v", VERSION)
         .put("appearance", settings.appearance.key)
         .put("private", settings.showPrivateContent)
+        .put("theme", settings.theme.key)
+        .put("layout", settings.layout.key)
+        .apply { settings.accent?.let { put("accent", it) } }
+        .put("opacity", settings.opacity)
+        .put("avatarSize", settings.avatarSize.key)
+        .put("avatarShape", settings.avatarShape.key)
+        .put("header", settings.showHeader)
+        .put("names", settings.showNames)
+        .put("border", settings.showBorder)
         .toString()
 
     internal fun loadDock(context: Context, id: Int): Pair<WidgetSettings, DockSelection?> {
