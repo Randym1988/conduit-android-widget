@@ -382,6 +382,7 @@ class ConduitApp : Application() {
 
     /** Font size, density and light/dark are what the widget draws from; other changes leave it alone. */
     private var widgetLook = ""
+    private var dockPictureHost: String? = null
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -588,7 +589,9 @@ class ConduitApp : Application() {
         }
         connection.onDockSessionChanged = { reset ->
             // Pictures are stored by bot name only, so another account must not inherit them.
-            if (reset) botPictureStore.clear()
+            val host = connection.savedCredentials()?.baseUrl?.trim()?.trimEnd('/')?.lowercase()
+            if (reset || (dockPictureHost != null && host != dockPictureHost)) botPictureStore.clear()
+            dockPictureHost = host
             agentDock.sessionChanged(reset)
         }
         connection.onDockRoster = agentDock::roster

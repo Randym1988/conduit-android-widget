@@ -25,6 +25,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -82,11 +83,12 @@ open class LauncherWidgetConfigActivity : ComponentActivity() {
                 val scope = remember(revision) { state?.scope() }
                 val bots = remember(revision) { state?.bots() }
                 var launcherPrivate by rememberSaveable { mutableStateOf(saved.showPrivateContent) }
-                var dockPrivate by remember(scope) {
+                var dockPrivate by rememberSaveable(scope) {
                     mutableStateOf(saved.showPrivateContent && initial?.scope == scope && scope != null)
                 }
                 val showPrivate = if (dock) dockPrivate else launcherPrivate
-                var selected by remember(scope) {
+                // Saveable so rotating the phone keeps unsaved edits.
+                var selected by rememberSaveable(scope, stateSaver = dockBotsSaver) {
                     mutableStateOf(initial?.takeIf { it.scope == scope }?.bots.orEmpty())
                 }
                 SettingsSubpageScaffold(title = if (dock) tr("Agent Dock") else tr("Widget settings"), onBack = ::finish) {
@@ -106,7 +108,7 @@ open class LauncherWidgetConfigActivity : ComponentActivity() {
                                     }
                                 }
                                 if (selected.size < DOCK_LIMIT) {
-                                    bots.orEmpty().filter { selected.none { target -> target.id == it.name } }.forEach { bot ->
+                                    bots.orEmpty().filter { it.canonicalSessionId != null && selected.none { target -> target.id == it.name } }.forEach { bot ->
                                         TextButton(onClick = { selected = selected + DockBot(bot.name, bot.canonicalSessionId) }) {
                                             Text(trf("Add %s", bot.displayLabel))
                                         }
@@ -222,3 +224,8 @@ private fun WidgetPreview(settings: WidgetSettings) {
         }
     }
 }
+
+private val dockBotsSaver = listSaver<List<DockBot>, String>(
+    save = { bots -> bots.flatMap { listOf(it.id, it.canonicalChat.orEmpty()) } },
+    restore = { flat -> flat.chunked(2).map { (id, chat) -> DockBot(id, chat.ifEmpty { null }) } },
+)

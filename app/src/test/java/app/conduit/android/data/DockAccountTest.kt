@@ -14,9 +14,12 @@ class DockAccountTest {
         assertTrue(sameDockAccount(creds(mode = AuthMode.Token("a")), creds(mode = AuthMode.Token("b"))))
     }
 
+    @Test fun switchingDashboardKeepsTheSignInId() {
+        assertTrue(sameDockAccount(creds(), creds(url = "https://b.example")))
+    }
+
     @Test fun anotherAccountResets() {
         assertFalse(sameDockAccount(null, creds()))
-        assertFalse(sameDockAccount(creds(), creds(url = "https://b.example")))
         assertFalse(sameDockAccount(creds(), creds(mode = AuthMode.Password("you", "pw"))))
         assertFalse(sameDockAccount(creds(), creds(mode = AuthMode.Token("t"))))
     }

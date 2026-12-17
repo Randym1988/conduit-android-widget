@@ -3234,9 +3234,9 @@ internal fun isSubmissionIdRefusal(error: RpcError): Boolean =
         error.message.contains(SUBMISSION_ID, ignoreCase = true) &&
         error.message.contains("Extra inputs are not permitted", ignoreCase = true)
 
-/** Same dashboard and sign-in kind (and user, for passwords): re-authenticating or rotating tokens keeps the dock. */
+/** Same sign-in kind (and user, for passwords): re-authenticating, rotating tokens or switching dashboards keeps the dock's sign-in ID. The dashboard is part of the dock scope. */
 internal fun sameDockAccount(a: Credentials?, b: Credentials): Boolean {
-    if (a == null || a.baseUrl != b.baseUrl) return false
+    if (a == null) return false
     val m = b.mode
     return if (m is AuthMode.Password) (a.mode as? AuthMode.Password)?.user == m.user else a.mode?.let { it::class } == m?.let { it::class }
 }
