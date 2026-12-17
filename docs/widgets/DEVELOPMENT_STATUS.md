@@ -45,6 +45,13 @@ makes in-flight fetches and refreshes discard their write, returned picture and
 callback if the store was cleared meanwhile. After process death the roster is not
 persisted; open Conduit or Bots once and tiles return with their stored pictures.
 
+Visual redesign: the dock is drawn with a reusable appearance model
+(`WidgetStyle`, `widgetPalette`, `dockMetrics`) and one builder
+(`buildDockViews`) shared by the home screen widget and the settings preview.
+Four themes, three layouts and per-widget settings are documented in
+[AGENT_DOCK_APPEARANCE.md](AGENT_DOCK_APPEARANCE.md). Not yet device tested;
+theme renders in that document are Robolectric renders, not launcher screenshots.
+
 ## Device checks
 
 Phases 1 and 2 passed Samsung device testing as reported by the project owner.

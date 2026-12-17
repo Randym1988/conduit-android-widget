@@ -175,8 +175,18 @@ Where a launcher cannot reconfigure, remove the widget and add it again.
 **Agent Dock** is a separate picker entry. Open Bots in Conduit to load the
 roster **before** adding or reconfiguring a dock (the picker lists only
 loaded agents, and Save needs a signed-in, unlocked account), then select and order up to six agents in the widget settings.
-The dock has a compact header with a settings shortcut. Its tiles and
-pictures scale with the widget (up to six agents, two rows). It offers generic
+Each dock has its own look, chosen in the widget settings with a live preview
+of the compact and expanded sizes: a **theme** (JARVIS HUD, Terminal, AMOLED or
+Material You), a **layout** (Dock row, Grid or List), accent colour, background
+opacity, avatar size, circular or rounded-square avatars, and whether to show the
+header, agent names and decorative borders. **Reset appearance to theme defaults**
+restores the chosen theme's own look; picking another theme also applies that
+theme's defaults. Material You uses your wallpaper colours on Android 12 and later,
+a baseline palette on older versions, and follows Light/Dark; the other three
+themes are always dark. The header, with a settings shortcut, shows only when the
+widget is at least 100 dp tall. Portraits are center-cropped and capped in size,
+so large widgets get more space rather than stretched tiles (up to six agents).
+See [widgets/AGENT_DOCK_APPEARANCE.md](widgets/AGENT_DOCK_APPEARANCE.md). It offers generic
 labels by default. **Show private content** puts agent names and pictures on
 the home screen for anyone who can see or unlock the phone; it does not depend
 on app lock, which still guards opening a chat. The last loaded roster stays

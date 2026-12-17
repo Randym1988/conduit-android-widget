@@ -43,7 +43,8 @@ private const val PREVIEW_EXPANDED_HEIGHT_DP = 180
 @Composable
 internal fun DockPreview(settings: WidgetSettings, dark: Boolean, entries: List<DockEntry>) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val width = maxWidth.value.toInt()
+        val full = maxWidth
+        val width = full.value.toInt()
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for (height in listOf(PREVIEW_COMPACT_HEIGHT_DP, PREVIEW_EXPANDED_HEIGHT_DP)) {
                 val spec = DockSpec(settings, dark, width, height, entries)
@@ -53,7 +54,7 @@ internal fun DockPreview(settings: WidgetSettings, dark: Boolean, entries: List<
                         frame.removeAllViews()
                         frame.addView(buildDockViews(frame.context, spec).apply(frame.context, frame))
                     },
-                    modifier = Modifier.width(maxWidth).height(height.dp).clearAndSetSemantics {},
+                    modifier = Modifier.width(full).height(height.dp).clearAndSetSemantics {},
                 )
             }
             Footnote(tr("Preview uses the same drawing as your widget. Sample agents show until you choose some."))
@@ -92,7 +93,7 @@ internal fun DockAppearanceControls(
             Footnote(tr("Material You follows your wallpaper colors on Android 12 and later."))
         }
         Caption(tr("Layout"))
-        SettingsSegmentedBar(DockLayoutStyle.entries, style.layout, { it.title }) { onStyle(style.copy(layout = it)) }
+        SettingsSegmentedBar(DockLayoutStyle.entries, style.layout, { it.title }, { onStyle(style.copy(layout = it)) })
         Caption(tr("Accent color"))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             FilterChip(selected = style.accent == null, onClick = { onStyle(style.copy(accent = null)) }, label = { Text(tr("Theme default")) })
@@ -110,9 +111,9 @@ internal fun DockAppearanceControls(
         Caption(trf("Background opacity %s", "${style.opacity}%"))
         Slider(value = style.opacity.toFloat(), onValueChange = { onStyle(style.copy(opacity = it.roundToInt())) }, valueRange = 0f..100f)
         Caption(tr("Avatar size"))
-        SettingsSegmentedBar(AvatarSize.entries, style.avatarSize, { it.title }) { onStyle(style.copy(avatarSize = it)) }
+        SettingsSegmentedBar(AvatarSize.entries, style.avatarSize, { it.title }, { onStyle(style.copy(avatarSize = it)) })
         Caption(tr("Avatar shape"))
-        SettingsSegmentedBar(AvatarShape.entries, style.shape, { it.title }) { onStyle(style.copy(shape = it)) }
+        SettingsSegmentedBar(AvatarShape.entries, style.shape, { it.title }, { onStyle(style.copy(shape = it)) })
         SettingsToggleRow(tr("Show header"), style.showHeader, { onStyle(style.copy(showHeader = it)) },
             subtitle = tr("The header and settings shortcut need a widget at least two rows tall."))
         SettingsToggleRow(tr("Show agent names"), style.showNames, { onStyle(style.copy(showNames = it)) })
