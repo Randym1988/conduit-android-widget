@@ -171,6 +171,16 @@ jobs:
         run: |
           ./gradlew :app:testDebugUnitTest --console=plain --max-workers=2 -Dorg.gradle.jvmargs=-Xmx3g "-Pkotlin.daemon.jvmargs=-Xmx2g"
 
+      - name: Upload Agent Dock theme renders
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: agent-dock-renders
+          path: app/build/dock-previews/*.png
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true
+
       # Optional persistent debug key (docs/DEVELOPMENT.md). Used only on the
       # master branch (push or manual run) and only when both secrets exist.
       # pull_request runs and other branches never see the secrets and get the

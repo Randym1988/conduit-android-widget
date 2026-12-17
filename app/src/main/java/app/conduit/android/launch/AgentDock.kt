@@ -11,7 +11,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
-import android.view.View
 import android.widget.RemoteViews
 import app.conduit.android.ConduitApp
 import app.conduit.android.MainActivity
@@ -185,24 +184,6 @@ internal class AgentDockState(private val app: ConduitApp) {
     }
 }
 
-internal data class DockGrid(val columns: Int, val rows: Int, val large: Boolean)
-
-private const val DOCK_HEADER_DP = 48
-private const val DOCK_PADDING_DP = 8
-private const val DOCK_MIN_TILE_DP = 56
-private const val DOCK_LARGE_TILE_DP = 76
-
-/** Sizes the tile grid from the widget's size in dp. Unknown sizes (0) read as one compact row. */
-internal fun dockGrid(widthDp: Int, heightDp: Int, count: Int): DockGrid {
-    val width = widthDp - DOCK_PADDING_DP
-    val height = heightDp - DOCK_HEADER_DP - DOCK_PADDING_DP
-    val agents = count.coerceAtLeast(1)
-    val columns = minOf((width / DOCK_MIN_TILE_DP).coerceIn(1, DOCK_LIMIT), agents)
-    val rows = minOf((height / DOCK_MIN_TILE_DP).coerceIn(1, 2), (agents + columns - 1) / columns)
-    val tile = minOf(width / columns, height / rows)
-    return DockGrid(columns, rows, tile >= DOCK_LARGE_TILE_DP)
-}
-
 class AgentDockWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.forEach { onAppWidgetOptionsChanged(context, manager, it, manager.getAppWidgetOptions(it)) }
@@ -229,18 +210,13 @@ class AgentDockWidget : AppWidgetProvider() {
             val state = (context.applicationContext as? ConduitApp)?.agentDock
             val dark = settings.isDark(AppearanceSettings.preference,
                 context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
-            val background = if (dark) R.drawable.widget_background else R.drawable.widget_background_light
-            val card = if (dark) R.drawable.widget_button_background else R.drawable.widget_button_background_light
-            val text = context.getColor(if (dark) R.color.widget_text_dark else R.color.widget_text_light)
-            val views = RemoteViews(context.packageName, R.layout.widget_agent_dock)
-            views.setInt(R.id.dock_root, "setBackgroundResource", background)
-            views.setTextColor(R.id.dock_message, text)
-            views.removeAllViews(R.id.dock_rows)
-            views.setViewVisibility(R.id.dock_message, View.VISIBLE)
-            views.setTextColor(R.id.dock_title, text)
-            views.setInt(R.id.dock_settings, "setColorFilter", text)
-            views.setOnClickPendingIntent(R.id.dock_settings, PendingIntent.getActivity(context, 0,
-                setupIntent(context, id, AgentDockConfigActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            fun spec(entries: List<DockEntry>, message: String? = null, messageTap: PendingIntent? = null) = DockSpec(
+                settings, dark,
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180),
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT),
+                entries, message, messageTap,
+                settingsTap = PendingIntent.getActivity(context, 0,
+                    setupIntent(context, id, AgentDockConfigActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             val roster = state?.bots()
             val scoped = selection?.takeIf { it.scope == state?.scope() }
             val available = scoped?.bots?.mapIndexedNotNull { slot, target ->
@@ -255,34 +231,15 @@ class AgentDockWidget : AppWidgetProvider() {
                     state?.connected() != true -> tr("Disconnected")
                     else -> tr("Selected agents are unavailable")
                 }
-                views.setTextViewText(R.id.dock_message, message)
                 val activity = if (selection == null || selection.bots.isEmpty()) AgentDockConfigActivity::class.java else MainActivity::class.java
-                views.setOnClickPendingIntent(R.id.dock_message,
-                    PendingIntent.getActivity(context, 0, setupIntent(context, id, activity), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-                return views
+                return buildDockViews(context, spec(emptyList(), message, PendingIntent.getActivity(context, 0,
+                    setupIntent(context, id, activity), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)))
             }
-            views.setViewVisibility(R.id.dock_message, View.GONE)
-            val shown = dockGrid(
-                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180),
-                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT), available.size)
-            val showPrivate = settings.showPrivateContent
-            val tileLayout = if (shown.large) R.layout.widget_agent_dock_tile else R.layout.widget_agent_dock_tile_compact
-            available.take(shown.columns * shown.rows).chunked(shown.columns).forEach { group ->
-                val row = RemoteViews(context.packageName, R.layout.widget_agent_dock_row)
-                group.forEach { (slot, bot) ->
-                    val tile = RemoteViews(context.packageName, tileLayout)
-                    val label = dockLabel(showPrivate, bot, slot)
-                    tile.setInt(R.id.dock_tile, "setBackgroundResource", card)
-                    tile.setTextColor(R.id.dock_label, text)
-                    tile.setTextViewText(R.id.dock_label, label)
-                    tile.setContentDescription(R.id.dock_tile, label)
-                    if (showPrivate) tile.setImageViewBitmap(R.id.dock_avatar, state?.picture(bot) ?: initialsAvatar(bot.displayLabel))
-                    tile.setOnClickPendingIntent(R.id.dock_tile, pending(context, DockTap(id, checkNotNull(scoped).token, slot)))
-                    row.addView(R.id.dock_row, tile)
-                }
-                views.addView(R.id.dock_rows, row)
+            val entries = available.map { (slot, bot) ->
+                dockEntry(settings.showPrivateContent, bot, slot, state?.picture(bot),
+                    pending(context, DockTap(id, checkNotNull(scoped).token, slot)))
             }
-            return views
+            return buildDockViews(context, spec(entries))
         }
 
         private fun setupIntent(context: Context, id: Int, activity: Class<*>) = Intent(context, activity)
@@ -371,6 +328,11 @@ internal fun initialsAvatar(name: String): Bitmap {
 /** Names follow only the widget's privacy choice; app lock and biometrics guard chats, not this label. */
 internal fun dockLabel(showPrivate: Boolean, bot: BotProfile, slot: Int) =
     if (showPrivate) bot.displayLabel else trf("Agent %s", (slot + 1).toString())
+
+/** Private names and pictures reach the home screen only when the widget's privacy choice allows it. */
+internal fun dockEntry(showPrivate: Boolean, bot: BotProfile, slot: Int, picture: Bitmap?, tap: PendingIntent?) =
+    if (showPrivate) DockEntry(bot.displayLabel, dockInitials(bot.displayLabel), picture, tap)
+    else DockEntry(dockLabel(false, bot, slot), (slot + 1).toString(), null, tap)
 
 /** The cache can only agree with the fresh roster; it never grants access on its own. */
 internal fun cachedMatches(selected: DockBot, fresh: BotProfile, cached: List<BotProfile>?) =
