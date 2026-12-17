@@ -610,11 +610,6 @@ class Connection(
     /** Saved credentials, if any. */
     fun savedCredentials(): Credentials? = store.load()
 
-    /** The open connection keeps its own copy of the credentials; Use biometrics must reach it at once. */
-    fun updateRequireBiometric(on: Boolean) {
-        credentials = credentials?.copy(requireBiometric = on)
-    }
-
     /**
      * Settings > Connection > Cloudflare Access: saves [clientId] and
      * [clientSecret] for the open dashboard without reconnecting; the next
@@ -635,6 +630,19 @@ class Connection(
         store.save(updated)
         if (credentials != null) credentials = updated
         applyCloudflareAccess(updated)
+    }
+
+    /**
+     * Settings > Connection > Use biometrics: saves the choice and updates the
+     * open sign-in, so the lock (and the Agent Dock behind it) follows at once
+     * instead of at the next launch.
+     */
+    fun updateRequireBiometric(on: Boolean) {
+        val current = credentials ?: store.load() ?: return
+        if (current.requireBiometric == on) return
+        val updated = current.copy(requireBiometric = on)
+        store.save(updated)
+        if (credentials != null) credentials = updated
     }
 
     /** Settings > Connection > Cloudflare Access > Clear: the token goes and the next reconnect runs without it. */
